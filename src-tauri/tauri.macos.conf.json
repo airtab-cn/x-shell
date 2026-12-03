@@ -1,0 +1,8 @@
+{
+  "app": {
+    "windows": [
+      { "title": "x-shell", "width": 1280, "height": 825, "minWidth": 790, "minHeight": 550, "visible": false, "transparent": true, "titleBarStyle": "Overlay", "hiddenTitle": true }
+    ]
+  },
+  "bundle": { "macOS": { "signingIdentity": "-" } }
+}

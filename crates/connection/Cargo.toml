@@ -1,0 +1,17 @@
+[package]
+name = "x-shell-connection"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+portable-pty = "0.9"
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
+russh-sftp = "4"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+rand = "0.10"

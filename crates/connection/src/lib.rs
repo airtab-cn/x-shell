@@ -1,0 +1,352 @@
+mod files;
+mod local;
+mod remote;
+mod vnc;
+
+pub use files::{LocalTransfer, RemoteDirectory};
+
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+use tokio::sync::{mpsc, oneshot, watch, Notify};
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+type Result<T> = std::result::Result<T, String>;
+pub type Output = Arc<dyn Fn(Vec<u8>) -> bool + Send + Sync>;
+pub type Events = Arc<dyn Fn(Event) -> bool + Send + Sync>;
+
+const OUTPUT_LIMIT: usize = 256 * 1024;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Size {
+    pub cols: u16,
+    pub rows: u16,
+}
+
+impl Size {
+    pub fn new(cols: u16, rows: u16) -> Self {
+        Self {
+            cols: cols.clamp(2, 1000),
+            rows: rows.clamp(2, 1000),
+        }
+    }
+}
+
+pub enum Target {
+    Local,
+    Ssh(SshTarget),
+    Sftp(SshTarget),
+    Vnc { host: String, port: u16 },
+}
+
+pub struct SshTarget {
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub auth: Auth,
+    pub keep_alive: bool,
+    pub previous: Option<HostKey>,
+}
+
+pub enum Auth {
+    Password(String),
+    Key { path: PathBuf, passphrase: String },
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct HostKey {
+    pub host: String,
+    pub port: u16,
+    pub fingerprint: String,
+    pub algorithm: String,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Event {
+    State {
+        state: &'static str,
+        message: Option<String>,
+    },
+    Trust {
+        challenge: String,
+        candidate: HostKey,
+        previous: Option<HostKey>,
+    },
+    Transfer {
+        name: String,
+        sent: u64,
+        total: u64,
+        status: &'static str,
+        message: Option<String>,
+    },
+}
+
+struct TrustRequest {
+    id: String,
+    candidate: HostKey,
+    reply: oneshot::Sender<bool>,
+}
+
+struct Entry {
+    cancelled: CancellationToken,
+    input: mpsc::Sender<Vec<u8>>,
+    binary_input: bool,
+    size: watch::Sender<Size>,
+    pending: Mutex<usize>,
+    drained: Notify,
+    trust: Mutex<Option<TrustRequest>>,
+    remote: Mutex<Option<Arc<remote::Connection>>>,
+    file_scope: Mutex<Arc<files::Scope>>,
+    transfer: Mutex<Option<CancellationToken>>,
+    output: Output,
+    event: Events,
+}
+
+#[derive(Clone, Default)]
+pub struct Sessions(Arc<Mutex<HashMap<String, Arc<Entry>>>>);
+
+impl Sessions {
+    pub fn start(
+        &self,
+        id: String,
+        target: Target,
+        size: Size,
+        output: Output,
+        event: Events,
+    ) -> Result<()> {
+        if id.is_empty()
+            || id.len() > 80
+            || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        {
+            return Err("无效的终端会话".into());
+        }
+        let (input, read) = mpsc::channel(16);
+        let binary_input = matches!(target, Target::Vnc { .. });
+        let (size, resize) = watch::channel(size);
+        let entry = Arc::new(Entry {
+            cancelled: CancellationToken::new(),
+            input,
+            binary_input,
+            size,
+            pending: Mutex::new(0),
+            drained: Notify::new(),
+            trust: Mutex::new(None),
+            remote: Mutex::new(None),
+            file_scope: Default::default(),
+            transfer: Mutex::new(None),
+            output,
+            event,
+        });
+        let mut entries = self.0.lock().unwrap();
+        if entries.contains_key(&id) {
+            return Err("终端会话已经存在".into());
+        }
+        entries.insert(id.clone(), entry.clone());
+        drop(entries);
+        let owner = self.clone();
+        tokio::spawn(async move {
+            entry.state("connecting", None);
+            let result = match target {
+                Target::Local => local::run(entry.clone(), read, resize).await,
+                Target::Ssh(target) => remote::run(entry.clone(), target, read, resize).await,
+                Target::Sftp(target) => remote::run_files(entry.clone(), target).await,
+                Target::Vnc { host, port } => vnc::run(entry.clone(), host, port, read).await,
+            };
+            entry.cancelled.cancel();
+            entry.file_scope.lock().unwrap().cancelled.cancel();
+            entry.remote.lock().unwrap().take();
+            let mut entries = owner.0.lock().unwrap();
+            if entries
+                .get(&id)
+                .is_some_and(|current| Arc::ptr_eq(current, &entry))
+            {
+                entries.remove(&id);
+                drop(entries);
+                match result {
+                    Ok(message) => entry.state("closed", Some(message)),
+                    Err(error) => entry.state("error", Some(error)),
+                }
+            }
+        });
+        Ok(())
+    }
+
+    pub fn close(&self, id: &str) {
+        if let Some(entry) = self.0.lock().unwrap().remove(id) {
+            entry.cancelled.cancel();
+        }
+    }
+
+    pub fn close_all(&self) {
+        for entry in self.0.lock().unwrap().drain().map(|(_, entry)| entry) {
+            entry.cancelled.cancel();
+        }
+    }
+
+    fn find(&self, id: &str) -> Option<Arc<Entry>> {
+        self.0.lock().unwrap().get(id).cloned()
+    }
+
+    fn require(&self, id: &str) -> Result<Arc<Entry>> {
+        self.find(id).ok_or_else(|| "SSH 会话未连接".into())
+    }
+
+    pub fn input(&self, inputs: Vec<(String, String)>) -> Result<()> {
+        if inputs.len() > 2 || inputs.iter().any(|(_, data)| data.len() > 1024 * 1024) {
+            return Err("终端输入过长或同步目标过多".into());
+        }
+        let mut queued = Vec::with_capacity(inputs.len());
+        for (id, data) in inputs {
+            if let Some(entry) = self.find(&id).filter(|entry| !entry.binary_input) {
+                match entry.input.clone().try_reserve_owned() {
+                    Ok(permit) => queued.push((permit, data)),
+                    Err(mpsc::error::TrySendError::Closed(_)) => (),
+                    Err(mpsc::error::TrySendError::Full(_)) => {
+                        return Err("终端输入队列已满，本次输入未发送".into())
+                    }
+                }
+            }
+        }
+        for (permit, data) in queued {
+            permit.send(data.into_bytes());
+        }
+        Ok(())
+    }
+
+    pub fn vnc_input(&self, id: &str, data: &[u8]) -> Result<()> {
+        if data.len() > 64 * 1024 {
+            return Err("VNC 输入过长".into());
+        }
+        let entry = self
+            .find(id)
+            .filter(|entry| entry.binary_input)
+            .ok_or("VNC 连接已关闭")?;
+        entry
+            .input
+            .try_send(data.to_vec())
+            .map_err(|failure| match failure {
+                mpsc::error::TrySendError::Closed(_) => "VNC 连接已关闭".into(),
+                mpsc::error::TrySendError::Full(_) => "VNC 输入队列已满".into(),
+            })
+    }
+
+    pub fn resize(&self, id: &str, size: Size) {
+        if let Some(entry) = self.find(id) {
+            entry.size.send_if_modified(|current| {
+                if *current == size {
+                    false
+                } else {
+                    *current = size;
+                    true
+                }
+            });
+        }
+    }
+
+    pub fn ack(&self, id: &str, size: usize) {
+        if let Some(entry) = self.find(id) {
+            let mut pending = entry.pending.lock().unwrap();
+            *pending = pending.saturating_sub(size);
+            entry.drained.notify_one();
+        }
+    }
+
+    pub fn trust<F>(&self, id: &str, challenge: &str, decision: &str, save: F) -> Result<()>
+    where
+        F: FnOnce(&HostKey) -> Result<()>,
+    {
+        let Some(entry) = self.find(id) else {
+            return Ok(());
+        };
+        let mut trust = entry.trust.lock().unwrap();
+        if trust.as_ref().is_none_or(|request| request.id != challenge) {
+            return Ok(());
+        }
+        let request = trust.take().unwrap();
+        drop(trust);
+        let result = match decision {
+            "save" => save(&request.candidate).map(|_| true),
+            "once" => Ok(true),
+            _ => Ok(false),
+        };
+        let _ = request.reply.send(matches!(result, Ok(true)));
+        result.map(|_| ())
+    }
+}
+
+impl Entry {
+    fn state(&self, state: &'static str, message: Option<String>) {
+        (self.event)(Event::State { state, message });
+    }
+
+    async fn send_output(&self, data: &[u8]) -> Result<()> {
+        for part in data.chunks(32 * 1024) {
+            loop {
+                let changed = self.drained.notified();
+                {
+                    let mut pending = self.pending.lock().unwrap();
+                    if *pending + part.len() <= OUTPUT_LIMIT {
+                        *pending += part.len();
+                        break;
+                    }
+                }
+                tokio::select! {
+                    _ = self.cancelled.cancelled() => return Ok(()),
+                    _ = changed => (),
+                }
+            }
+            if self.cancelled.is_cancelled() {
+                return Ok(());
+            }
+            if !(self.output)(part.to_vec()) {
+                self.cancelled.cancel();
+                return Err("终端输出通道已关闭".into());
+            }
+        }
+        Ok(())
+    }
+
+    async fn check_host(&self, candidate: HostKey, previous: Option<HostKey>) -> bool {
+        if previous
+            .as_ref()
+            .is_some_and(|key| key.fingerprint == candidate.fingerprint)
+        {
+            return true;
+        }
+        let challenge = Uuid::new_v4().to_string();
+        if previous.is_some() {
+            (self.event)(Event::Trust {
+                challenge,
+                candidate,
+                previous,
+            });
+            return false;
+        }
+        let (reply, decision) = oneshot::channel();
+        *self.trust.lock().unwrap() = Some(TrustRequest {
+            id: challenge.clone(),
+            candidate: candidate.clone(),
+            reply,
+        });
+        if !(self.event)(Event::Trust {
+            challenge,
+            candidate,
+            previous: None,
+        }) {
+            return false;
+        }
+        tokio::select! {
+            _ = self.cancelled.cancelled() => false,
+            approved = tokio::time::timeout(std::time::Duration::from_secs(60), decision) => matches!(approved, Ok(Ok(true))),
+        }
+    }
+}
+
+pub(crate) fn error(value: impl std::fmt::Display) -> String {
+    value.to_string()
+}

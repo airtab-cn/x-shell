@@ -1,0 +1,33 @@
+{
+  "productName": "x-shell",
+  "version": "../package.json",
+  "identifier": "local.xshell.desktop",
+  "build": { "beforeBuildCommand": "npm run build", "frontendDist": "../dist/ui" },
+  "app": {
+    "windows": [
+      { "title": "x-shell", "width": 1280, "height": 825, "minWidth": 790, "minHeight": 550, "visible": false, "transparent": true }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; font-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.icns", "icons/icon.ico", "icons/icon.png"],
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../README.md": "README.md",
+      "../node_modules/@novnc/novnc/LICENSE.txt": "licenses/noVNC.txt",
+      "../node_modules/@novnc/novnc/docs/LICENSE.MPL-2.0": "licenses/MPL-2.0.txt",
+      "../node_modules/@novnc/novnc/docs/LICENSE.BSD-2-Clause": "licenses/BSD-2-Clause.txt",
+      "../node_modules/@novnc/novnc/docs/LICENSE.BSD-3-Clause": "licenses/BSD-3-Clause.txt",
+      "../node_modules/@novnc/novnc/vendor/pako/LICENSE": "licenses/pako.txt"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4QjREQUQyNTQ5MjU4NjgKUldSb1dKSlUwdHEwK09LdXhkTzVUYXhWVXdLbU4zdmRNKytXRWRSbm5CRytZZVhKbys2ZFpkZnoK",
+      "endpoints": ["https://github.com/airtab-cn/x-shell/releases/latest/download/latest.json"]
+    }
+  }
+}
