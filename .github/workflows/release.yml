@@ -18,13 +18,14 @@ jobs:
             runner: macos-15
             target: universal-apple-darwin
             rust-targets: aarch64-apple-darwin x86_64-apple-darwin
-            bundle: app,dmg
+            bundle: app
           - name: Windows x64
             runner: windows-2025
             target: x86_64-pc-windows-msvc
             rust-targets: x86_64-pc-windows-msvc
             bundle: nsis
     runs-on: ${{ matrix.runner }}
+    environment: release-signing
     defaults:
       run:
         shell: bash
@@ -56,6 +57,22 @@ jobs:
           test -n "$TAURI_SIGNING_PRIVATE_KEY"
           npm run tauri -- build --ci --target "${{ matrix.target }}" --bundles "${{ matrix.bundle }}" \
             --config '{"bundle":{"createUpdaterArtifacts":true}}' -- --locked
+      - name: Create the macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          bundle=target/universal-apple-darwin/release/bundle
+          stage=$(mktemp -d)
+          ditto "$bundle/macos/x-shell.app" "$stage/x-shell.app"
+          ln -s /Applications "$stage/Applications"
+          mkdir -p "$bundle/dmg"
+          version=$(node -p 'require("./package.json").version')
+          image="$bundle/dmg/x-shell_${version}_universal.dmg"
+          for attempt in 1 2 3; do
+            if hdiutil create -ov -format UDZO -fs HFS+ -volname x-shell -srcfolder "$stage" "$image"; then break; fi
+            test "$attempt" -lt 3
+            sleep 3
+          done
+          hdiutil verify "$image"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.target }}

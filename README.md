@@ -1,55 +1,114 @@
 # x-shell
 
-适用于 macOS 和 Windows 的本地桌面终端。支持本地 Shell、SSH、SFTP、VNC、分屏输入同步和会话专属快捷命令。
+[简体中文](README.zh-CN.md) · [Download x-shell](https://github.com/airtab-cn/x-shell/releases/latest) · [Report an issue](https://github.com/airtab-cn/x-shell/issues)
 
-## 启动开发版
+x-shell is an open-source desktop terminal for macOS and Windows. It brings local shells, SSH, SFTP, and VNC into one tabbed workspace. A Rust connection core manages sessions while Tauri uses the operating system’s WebView for the interface.
 
-安装 Node.js 20 或更新版本和 Rust stable。macOS 需要 Xcode Command Line Tools。Windows 需要 Visual Studio 的 C++ 桌面开发工具、Microsoft Edge WebView2 Runtime 和 OpenSSL 源码构建所需的 Perl。
+## Install
 
-从项目目录运行：
+| Platform | Installer | Installation |
+| --- | --- | --- |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.0/x-shell_1.0.0_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.0/x-shell_1.0.0_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.0/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+
+## Workspace
+
+| Feature | How it works |
+| --- | --- |
+| Local terminal | Open the OS user’s default shell on macOS or PowerShell on Windows. Terminal tabs provide text search, clipboard actions, scrollback, and separate input and output colors. |
+| Saved sessions | Create SSH, SFTP, or VNC profiles with host, port, and authentication settings. Search the sidebar, collapse groups or the sidebar itself, and use a single click to select or a double click to connect. A profile can belong to multiple groups and can be opened in several independent tabs. |
+| Session groups | Search and select groups as tags. If the entered name is new, press Enter to add it to the form. Saving the profile creates the new groups and assigns the profile. With no group selected, the profile appears at the root. |
+| SSH and SFTP | Use passwords or private keys for SSH. Review the server fingerprint on first connection. Open SFTP in its own tab or from an SSH pane to browse remote directories, upload and download files, see progress, and cancel a transfer. |
+| VNC | Connect to a remote desktop in its own tab. The default port is 5900 and the server determines the required credentials. For a server that does not encrypt VNC traffic, use a trusted network or a VPN. |
+| Split panes | Show two local or SSH sessions side by side or stacked within a tab. Drag the separator to resize them. Each pane keeps its own state and terminal history. |
+| Synchronized input | Enable the switch in a split tab to send keystrokes and pasted content to both connected shells in that tab. Synchronization starts off and is set independently for each tab. |
+| Quick commands | The lightning icon at the bottom of each shell precedes its command aliases. Saved SSH profiles provide their own commands. Select an alias to insert the command, then press Enter to run it. Right-click an alias to edit or delete it. The terminal settings control the confirmation for shortcut commands beginning with `rm`. |
+| Tab actions | Right-click a tab to duplicate the session or close the current tab, tabs to its left or right, or all tabs. Destructive session and group actions ask for confirmation. |
+| Appearance and language | Choose light, dark, or system theme, customize the accent color, and use a local background image. With an image selected, the slider controls background transparency. Without an image, it adjusts the background from black to white. The app includes 32 interface languages. Remote shell output and typed commands keep their original text. |
+| Terminal preferences | Set fonts, cursor style, input and output text colors, and scrollback. Highlight keywords regardless of case, with defaults for `success`, `error`, and `warning`. Shortcuts are customizable in Settings. |
+
+Open a new connection with **⌘T** on macOS or **Ctrl+T** on Windows. Open a local terminal with **⌘⇧T** or **Ctrl+Shift+T**.
+
+## Data and session migration
+
+x-shell stores profiles, saved login credentials, groups, quick commands, trusted host fingerprints, and preferences in a local SQLCipher database. Fresh workspaces generate a local key file and open without a startup password. On macOS the application creates that key file with owner-only permissions. Keep the database and its local key together when backing up a workspace. Private SSH key files stay in their original locations.
+
+| Platform | Default data directory |
+| --- | --- |
+| macOS | `~/Library/Application Support/local.xshell.desktop/data` |
+| Windows | `%APPDATA%\local.xshell.desktop\data` |
+
+The default database and key files are `x-shell.db` and `x-shell.key`. When an older database depends on a credential-store key that is unavailable without user interaction, x-shell preserves that database and opens a separate local workspace. An imported background image is copied into the data directory as `background.jpg`. Changing the image replaces the stored copy.
+
+To move password-based SSH profiles between computers, open **Settings → Session migration → Export** and save the encrypted `.xshell` file with a password of at least 12 characters. On the new computer, choose **Import**, select the file, and enter that password. The backup uses AES-256-GCM with a key derived using PBKDF2-HMAC-SHA256. It includes password-based SSH profiles and their saved passwords. A profile whose password was never saved still prompts for it when connecting. Review host fingerprints again on the new computer. Backups are interoperable between macOS and Windows.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    UI["React and TypeScript workspace"] -->|Tauri IPC| Desktop["Rust desktop host"]
+    UI --> Terminal["xterm.js terminal"]
+    UI --> Viewer["noVNC viewer"]
+    Desktop --> Core["Independent Rust connection crate"]
+    Desktop --> Storage["Local SQLCipher workspace"]
+    Desktop --> Updater["Signed updater"]
+    Core --> PTY["Local PTY"]
+    Core --> Remote["russh SSH and SFTP"]
+    Core --> VNC["VNC transport"]
+    Updater --> Releases["GitHub Releases"]
+```
+
+| Layer | Responsibility |
+| --- | --- |
+| [src/renderer](src/renderer) | React renders the workspace and settings. xterm.js renders shell sessions and noVNC renders remote desktops. Terminal and VNC code load on demand. |
+| [src-tauri](src-tauri) | The Tauri 2 host uses WKWebView on macOS and WebView2 on Windows. It connects the interface to native file dialogs, clipboard operations, encrypted storage, and the updater. |
+| [crates/connection](crates/connection) | An independent Rust crate handles the connection lifecycle, local PTYs, SSH authentication and host verification, SFTP transfers, and VNC byte transport. |
+| [Release workflow](.github/workflows/release.yml) | Builds platform installers and signs update payloads. It publishes the installers, signatures, SHA-256 checksums, and platform manifest together. |
+
+A single desktop window hosts the tabbed workspace. Background tabs retain their connections and scrollback, while only the selected tab is visible. Native terminal output travels through a binary channel with bounded per-session buffering and acknowledgments. The default scrollback is 2,000 lines and can be set to 500, 1,000, 2,000, or 4,000.
+
+## Memory measurements
+
+Measured using the v1.0.0 release build on an Apple M4 with 32 GB of RAM and macOS 15.6. Sessions were idle local PTYs showing a shell prompt, with the default 2,000-line scrollback and no background image. Each figure is the median of three samples after the scenario settled.
+
+| Scenario in one application window | Active terminal sessions | Physical footprint (MiB) | RSS (MiB) |
+| --- | ---: | ---: | ---: |
+| Startup with no open session | 0 | 84.4 | 177.8 |
+| One tab | 1 | 167.8 | 209.3 |
+| Four tabs, one terminal per tab | 4 | 179.4 | 238.3 |
+| Two split tabs, two terminals per tab | 4 | 180.0 | 241.6 |
+| Sixteen tabs, one terminal per tab | 16 | 230.0 | 320.5 |
+| Eight split tabs, two terminals per tab | 16 | 228.2 | 341.5 |
+
+Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Networking processes started for the run. Physical footprint is taken from `vmmap -summary`. RSS is read with `ps` and can count shared memory in more than one process. The split measurements use multiple tabs because a single tab displays at most two terminals. No Windows, SSH traffic, SFTP transfer, or VNC memory measurements are included in this table.
+
+## In-app updates
+
+x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. You can also open **Settings → Software update** to check manually. **Download and install** displays progress and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
+
+The signed download is the application archive on macOS and the NSIS installer on Windows. A macOS test upgraded an isolated build to v1.0.0, verified a successful restart, and confirmed that a tampered package was rejected. The Windows updater payload was built and signature-verified. Interactive Windows updating was not tested in that run.
+
+## Develop and contribute
+
+Use Node.js 20 or newer and a stable Rust toolchain. Install Xcode Command Line Tools on macOS. On Windows, install Visual Studio’s Desktop development with C++ workload, Microsoft Edge WebView2, and native Perl such as Strawberry Perl for the vendored OpenSSL build.
 
 ```sh
+git clone https://github.com/airtab-cn/x-shell.git
+cd x-shell
 npm ci
 npm run dev
 ```
 
-`npm run check` 检查 TypeScript。开发入口构建静态界面并直接运行 Rust 桌面程序。平时运行只有桌面程序、系统 WebView 和打开的本地 Shell。首次构建需要编译 Rust、SQLCipher 和 OpenSSL 依赖。
+`npm run check` checks TypeScript. Run `cargo test --locked --workspace` for the Rust tests. Use `npm run dev -- --user-data-dir=/absolute/path` to isolate the desktop workspace from your usual data.
 
-## 架构
+For a local installer, use `npm run tauri -- build --bundles app,dmg -- --locked` on macOS or `npm run tauri -- build --bundles nsis -- --locked` on Windows. For a macOS universal build, install both Apple Rust targets and pass `--target universal-apple-darwin`.
 
-- React 和 xterm 负责桌面工作区、终端显示、快捷命令和分屏交互。Tauri 2 使用 macOS 的 WKWebView 和 Windows 的 WebView2。
-- `crates/connection` 独立管理会话生命周期、原生 PTY、russh SSH 连接及 SFTP。终端输出使用二进制通道和每会话限流。
-- `src-tauri` 提供桌面命令、系统文件对话框、剪贴板及加密数据存储。
+Create a branch from the latest `main` and open a pull request targeting `main`. Include reproduction steps for bug fixes and the OS and app version for platform-specific changes. Pull requests require review by the repository code owner.
 
-## 工作区
+For maintainers, push a release tag matching the package version from the approved `main` commit. Release builds use the `release-signing` GitHub environment, which accepts version tags from the authorized release account. The workflow publishes after it has the macOS and Windows artifacts, their update signatures, and the manifest.
 
-- 单击左侧会话来选中，双击或按回车新开一条 SSH 连接。同一会话可以同时开多个标签，右键可以编辑或删除已保存的会话。
-- macOS 用 `⌘ + T`，Windows 用 `Ctrl + T` 打开新建连接。SSH 打开终端，SFTP 打开独立文件标签，VNC 打开远程桌面。SSH 和 SFTP 可以复用已保存的 SSH 会话。
-- 新建连接提供主机、端口、用户名和密码。SSH 和 SFTP 也可复用保存的密码或私钥。VNC 凭据由服务器的认证方式决定。
-- VNC 默认端口为 5900。服务器可能使用未加密的传输，请在受信任的网络使用。远程桌面由 [noVNC 1.7.0（MPL 2.0）](https://github.com/novnc/noVNC/tree/v1.7.0) 渲染。
+## License
 
-- 每个 Shell 的快捷命令固定在窗格底部。点击别名填入命令，右键可编辑或删除，按回车执行。可在设置的「终端」页调整 `rm` 快捷命令的二次确认。
-- 使用顶部的分屏按钮选定布局和第二个 Shell。同步开关作用于当前标签页的活动窗格。
-- 右键会话标签可复制连接，或关闭当前、左侧、右侧或所有会话。标签和分屏窗格关闭前都需确认。
-- 终端默认保留 2,000 行回看记录。可在「设置 → 终端」选择 500、1,000、2,000 或 4,000 行。
-- SSH 窗格标题栏中的文件图标打开 SFTP。「设置 → 外观」的窗口背景滑块在无图片时从纯黑调到纯白，有图片时控制图片透明度。选择新图片后从 0% 透明度开始。
-- 「设置 → 外观」可通过取色或输入 HEX 色值自定义主题色，重置后恢复品牌红色 `#FF2534`。
-- 「设置 → 快捷键」支持录入组合键、检查冲突和恢复默认。已信任的主机指纹用于核验 SSH 或 SFTP 服务器身份。
-- 「设置 → 终端」可分别调整默认输出和手动输入回显的文字颜色。「设置 → 关键词高亮」可设置颜色和关键词，不区分大小写。
-
-## 本地数据
-
-会话、快捷命令、主机信任记录、设置和选择保存的凭据保存在 SQLCipher 数据库中。新版使用当前系统用户的本地密钥文件 `x-shell.key`，启动无需解锁钥匙串。密钥和数据库都属于本机工作区，跨电脑迁移请使用带独立密码的会话备份。私钥保留在用户选择的位置。背景图片转换为 JPEG 后保存在同一数据目录的 `background.jpg`，更换时覆盖，移除时删除。
-
-- macOS 使用 `~/Library/Application Support/local.xshell.desktop/data/x-shell.db`。
-- Windows 使用 `%APPDATA%\local.xshell.desktop\data\x-shell.db`。
-
-使用 `npm run dev -- --user-data-dir=/absolute/path` 可以设置独立的数据目录。升级时，应用尝试在后台读取系统凭据库中的旧密钥。如果需要交互授权，旧数据库和旧密钥会保留，应用使用同一目录下独立的 `x-shell-local.db` 和 `x-shell-local.key` 启动，可添加会话或导入加密备份。
-
-新版使用独立的数据库。旧版的数据库和密钥文件仍保存在原来的 `x-shell/data` 目录，如需迁移应同时保留这两个文件。
-
-## 在电脑之间迁移 SSH 会话
-
-在旧电脑打开「设置 → 会话迁移 → 导出会话」，设置至少 12 个字符的导出密码，并保存 `.xshell` 文件。在新电脑打开同一页面，选择「导入会话」，选中备份文件，输入该密码后开始导入。macOS 和 Windows 使用相同的备份格式。
-
-备份包含账号密码类型的 SSH 会话配置和已保存的 SSH 登录密码。原来未保存密码的会话仍在连接时输入密码。导入会保留已有会话，同一份备份可重复导入。新电脑首次连接时仍需核对主机指纹。
+x-shell is released under the [Apache License 2.0](LICENSE). The Windows and macOS distributions include license notices for the bundled [noVNC viewer](https://github.com/novnc/noVNC).
