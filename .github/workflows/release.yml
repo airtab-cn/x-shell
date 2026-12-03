@@ -28,8 +28,12 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      GIT_DEFAULT_HASH: sha256
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -58,8 +62,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GIT_DEFAULT_HASH: sha256
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ github.ref_name }}
       - uses: actions/download-artifact@v4
         with:
           pattern: desktop-*
