@@ -113,6 +113,15 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
         <input type="checkbox" checked={settings.confirmRm} onChange={event => update({ confirmRm: event.target.checked })} />
         </label>
         </div>
+        <h3>{t("鼠标")}</h3>
+        <div className="settings-group">
+          <label className="settings-row"><strong>{t("鼠标左键双击复制")}</strong>
+            <input type="checkbox" checked={settings.doubleClickCopy} onChange={event => update({ doubleClickCopy: event.target.checked })} />
+          </label>
+          <label className="settings-row"><strong>{t("鼠标右键自动粘贴")}</strong>
+            <input type="checkbox" checked={settings.rightClickPaste} onChange={event => update({ rightClickPaste: event.target.checked })} />
+          </label>
+        </div>
         <h3>{t("文字颜色")}</h3>
         <TerminalColors {...{ settings, dark, update }} />
         <SessionLogSettings />

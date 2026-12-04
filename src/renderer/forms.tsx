@@ -56,18 +56,18 @@ export function DeleteForm({ title, message, confirm, close }:
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   return <Modal title={title} close={() => { if (!deleting) close(); }}>
-    <div className="form-body">
+    <div className="form-body confirmation-body" data-autofocus tabIndex={-1}>
       <div>{message}</div>
       {error && <p className="form-error" role="alert">{t(error)}</p>}
     </div>
-    <footer className="dialog-actions">
-      <button data-autofocus className="button" disabled={deleting} onClick={close}>{t('取消')}</button>
+    <footer className="dialog-actions"><div className="confirmation-buttons">
+      <button className="button" disabled={deleting} onClick={close}>{t('取消')}</button>
       <button className="button warning" disabled={deleting} onClick={async () => {
         setError('');
         setDeleting(true);
         try { await confirm(); } catch (error) { setError(errorText(error)); } finally { setDeleting(false); }
       }}>{t('删除')}</button>
-    </footer>
+    </div></footer>
   </Modal>;
 }
 

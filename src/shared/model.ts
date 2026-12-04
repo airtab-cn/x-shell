@@ -47,6 +47,8 @@ export interface Settings {
   cursor: 'block' | 'underline' | 'bar';
   scrollback: number;
   confirmRm: boolean;
+  doubleClickCopy: boolean;
+  rightClickPaste: boolean;
   collapsed: boolean;
   backgroundShade: number;
   windowTransparency: number;
@@ -70,6 +72,8 @@ export const defaults: Settings = {
   cursor: 'block',
   scrollback: 2000,
   confirmRm: true,
+  doubleClickCopy: false,
+  rightClickPaste: false,
   collapsed: false,
   backgroundShade: 0,
   windowTransparency: 0,
