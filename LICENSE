@@ -1,3 +1,73 @@
+x-shell Software License
+x-shell 软件许可协议
+
+English
+
+1. Scope
+These terms apply to x-shell software made available by an authorized rights
+holder under this license, including copies of version 1.0.0 supplied under
+these terms. Licenses previously granted continue to apply to the copies or
+material to which they were granted. Independently licensed components remain
+subject to their own terms. The Appendix preserves the Apache License 2.0
+applicable to material previously licensed under it.
+
+2. Free personal, noncommercial use
+An individual may obtain, run, copy, modify, and build the software without
+charge for their own noncommercial use, such as learning, experimentation,
+and managing their personal systems. This grant is limited to private use.
+Work performed for an employer's or client's business is commercial use,
+including when the work is carried out on a personal device.
+
+3. Paid business use
+A business must obtain a paid license from the rights holder before using
+the software in its operations, including for internal deployment, testing,
+administration, and work performed by employees or contractors on its behalf.
+The commercial agreement specifies the authorized users or deployments,
+the license term, and the fees. A business use license covers authorized
+internal use only.
+
+4. Paid commercial redistribution
+Selling, reselling, or commercially distributing the software, including
+unmodified packages, modified builds, bundles, and white-label versions,
+requires a separate written commercial redistribution license and payment
+under its terms. A business use license does not grant redistribution,
+resale, or sublicensing rights. No rights beyond the grants expressly set
+out in this license or a separate written agreement are granted.
+
+Commercial licensing inquiries: https://github.com/airtab-cn
+
+
+简体中文
+
+1. 适用范围
+本协议适用于有权授权的权利人按本协议提供的 x-shell 软件，包括按本协议
+另行提供的 v1.0.0 副本。先前授予的许可继续适用于其对应的副本或材料。
+单独授权的组件继续适用各自的许可。附录保留此前适用于相关材料的
+Apache License 2.0 原文。
+
+2. 个人非商业使用免费
+自然人为自身非商业用途，可以免费获取、运行、复制、修改和构建软件，
+例如学习、试验或管理个人系统。这项授权仅限私人使用。为雇主或客户的
+业务开展工作属于商业使用，即使使用的是个人设备。
+
+3. 企业使用付费
+企业在其业务运营中使用软件前，须向权利人购买商业使用许可。适用场景
+包括内部部署、测试、系统运维，以及员工或承包商代表企业开展的工作。
+获授权的用户或部署范围、许可期限和费用由商业协议约定。企业使用许可
+仅覆盖获授权的内部使用。
+
+4. 商业再分发单独付费
+销售、转售或商业分发软件，须另外取得书面的商业再分发许可并依约付费。
+原样打包出售、修改后出售、捆绑销售和贴牌销售均适用。企业使用许可不
+包含再分发、转售或再授权的权利。除本协议或另行签署的书面协议明确
+授予的权利外，其余权利保留。
+
+商业授权联系 https://github.com/airtab-cn
+
+
+Appendix / 附录
+Apache License 2.0 for material previously licensed under those terms
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
