@@ -118,7 +118,7 @@ const protocolLabels = { ssh: '远程终端', sftp: '文件传输', vnc: '远程
 type ConnectionAction = 'save' | 'connect' | 'both';
 function newProfile(protocol: Protocol): ProfileDraft {
   return { id: crypto.randomUUID(), protocol, name: '', groups: [], host: '', port: protocol === 'vnc' ? 5900 : 22,
-    user: '', auth: 'password', keyPath: '', keepAlive: true, secret: '', remember: false };
+    user: '', auth: 'password', keyPath: '', keepAlive: true, logEnabled: false, secret: '', remember: false };
 }
 
 function ConnectionPicker({ options, selected, choose, back }:
@@ -283,7 +283,7 @@ export function ConnectionForm({ profile, profiles, groups, group = '', selected
             value={connection.port || ''} onChange={event => change('port', Number(event.target.value))} /></label>
         </div>
         <div className="connect-details">
-          <label>{t('用户名')}<input required={!vnc} autoComplete="off" maxLength={100} readOnly={readOnly}
+          <label>{t('用户名')}<input required={!vnc} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={100} readOnly={readOnly}
             value={connection.user} onChange={event => change('user', event.target.value)} /></label>
           {vnc || existing ? passwordField : <div className="field">
             <span>{t('认证方式')}</span>
@@ -312,6 +312,9 @@ export function ConnectionForm({ profile, profiles, groups, group = '', selected
         {!existing && <div className="field-inline">
           <label><input type="checkbox" checked={draft.remember} onChange={event => change('remember', event.target.checked)} />{key ? t('记住口令') : t('记住密码')}</label>
           {!vnc && <label><input type="checkbox" checked={draft.keepAlive} onChange={event => change('keepAlive', event.target.checked)} />{t('保持连接')}</label>}
+          {protocol === 'ssh' && <label title={t('日志以纯文本保存，可能包含终端中输入的敏感信息。')}>
+            <input type="checkbox" checked={draft.logEnabled} onChange={event => change('logEnabled', event.target.checked)} />{t('记录会话日志')}
+          </label>}
         </div>}
         {vnc && <small className="muted">{t('按服务器的认证方式填写。传统 VNC 仅使用密码。请在受信任的网络使用 VNC。')}</small>}
         {error && <p className="form-error" role="alert">{t(error)}</p>}

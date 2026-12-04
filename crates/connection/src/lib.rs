@@ -18,6 +18,7 @@ use uuid::Uuid;
 type Result<T> = std::result::Result<T, String>;
 pub type Output = Arc<dyn Fn(Vec<u8>) -> bool + Send + Sync>;
 pub type Events = Arc<dyn Fn(Event) -> bool + Send + Sync>;
+pub type InputObserver = Arc<dyn Fn(&str) + Send + Sync>;
 
 const OUTPUT_LIMIT: usize = 256 * 1024;
 
@@ -84,6 +85,8 @@ pub enum Event {
         status: &'static str,
         message: Option<String>,
     },
+    #[serde(rename = "logError")]
+    LogError { message: String },
 }
 
 struct TrustRequest {
@@ -105,6 +108,7 @@ struct Entry {
     transfer: Mutex<Option<CancellationToken>>,
     output: Output,
     event: Events,
+    observe_input: Option<InputObserver>,
 }
 
 #[derive(Clone, Default)]
@@ -118,6 +122,18 @@ impl Sessions {
         size: Size,
         output: Output,
         event: Events,
+    ) -> Result<()> {
+        self.start_observed(id, target, size, output, event, None)
+    }
+
+    pub fn start_observed(
+        &self,
+        id: String,
+        target: Target,
+        size: Size,
+        output: Output,
+        event: Events,
+        observe_input: Option<InputObserver>,
     ) -> Result<()> {
         if id.is_empty()
             || id.len() > 80
@@ -141,6 +157,7 @@ impl Sessions {
             transfer: Mutex::new(None),
             output,
             event,
+            observe_input,
         });
         let mut entries = self.0.lock().unwrap();
         if entries.contains_key(&id) {
@@ -197,14 +214,23 @@ impl Sessions {
     }
 
     pub fn input(&self, inputs: Vec<(String, String)>) -> Result<()> {
-        if inputs.len() > 2 || inputs.iter().any(|(_, data)| data.len() > 1024 * 1024) {
+        self.input_with_source(
+            inputs
+                .into_iter()
+                .map(|(id, data)| (id, data, true))
+                .collect(),
+        )
+    }
+
+    pub fn input_with_source(&self, inputs: Vec<(String, String, bool)>) -> Result<()> {
+        if inputs.len() > 2 || inputs.iter().any(|(_, data, _)| data.len() > 1024 * 1024) {
             return Err("终端输入过长或同步目标过多".into());
         }
         let mut queued = Vec::with_capacity(inputs.len());
-        for (id, data) in inputs {
+        for (id, data, user) in inputs {
             if let Some(entry) = self.find(&id).filter(|entry| !entry.binary_input) {
                 match entry.input.clone().try_reserve_owned() {
-                    Ok(permit) => queued.push((permit, data)),
+                    Ok(permit) => queued.push((permit, data, user, entry)),
                     Err(mpsc::error::TrySendError::Closed(_)) => (),
                     Err(mpsc::error::TrySendError::Full(_)) => {
                         return Err("终端输入队列已满，本次输入未发送".into())
@@ -212,7 +238,10 @@ impl Sessions {
                 }
             }
         }
-        for (permit, data) in queued {
+        for (permit, data, user, entry) in queued {
+            if let Some(observe) = entry.observe_input.as_ref().filter(|_| user) {
+                observe(&data);
+            }
             permit.send(data.into_bytes());
         }
         Ok(())

@@ -8,10 +8,10 @@ x-shell is a desktop terminal for macOS and Windows. It brings local shells, SSH
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.3/x-shell_1.0.3_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.3/x-shell_1.0.3_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.3/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -32,6 +32,12 @@ Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/downlo
 Open a new connection with **⌘T** on macOS or **Ctrl+T** on Windows. Open a local terminal with **⌘⇧T** or **Ctrl+Shift+T**.
 
 Double-click a word in the terminal to select it. Punctuation and symbols mark word boundaries. For example, double-clicking `ERROR` in `level=ERROR,host=api` selects `ERROR` on its own.
+
+## SSH session logs
+
+Enable **Record session log** when creating or editing an SSH session. Logging is off by default. The selected session appends terminal input and output to `session-name-YYYY-MM-DD.txt` using the computer’s local date. Each line starts with a timestamp and an `IN` or `OUT` marker.
+
+Open **Settings → Terminal → Session logs** to choose a directory or reset it to the `logs` subdirectory of the application’s data directory. Changes to the session’s logging option or directory take effect on the next connection. Logs are plain text and can include sensitive text typed into or printed by the remote shell. Login credentials entered in the connection dialog are handled separately.
 
 ## Data and session migration
 
@@ -87,6 +93,8 @@ Measured using the v1.0.0 release build on an Apple M4 with 32 GB of RAM and mac
 Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Networking processes started for the run. Physical footprint is taken from `vmmap -summary`. RSS is read with `ps` and can count shared memory in more than one process. The split measurements use multiple tabs because a single tab displays at most two terminals. No Windows, SSH traffic, SFTP transfer, or VNC memory measurements are included in this table.
 
 ## In-app updates
+
+Version 1.0.3 adds SSH session logs and disables automatic capitalization and correction in the username field.
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. You can also open **Settings → Software update** to check manually. **Download and install** displays progress and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 

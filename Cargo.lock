@@ -6052,9 +6052,10 @@ dependencies = [
 
 [[package]]
 name = "x-shell"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "arboard",
+ "chrono",
  "getrandom 0.3.4",
  "image",
  "keyring",

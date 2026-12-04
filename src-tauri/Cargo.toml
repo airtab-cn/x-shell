@@ -1,6 +1,6 @@
 [package]
 name = "x-shell"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 publish = false
 
@@ -9,6 +9,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 arboard = { version = "3", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 getrandom = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native"] }

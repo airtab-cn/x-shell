@@ -8,10 +8,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.3/x-shell_1.0.3_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.3/x-shell_1.0.3_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.3/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -32,6 +32,12 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘⇧T**，Windows 按 **Ctrl+Shift+T** 打开本地终端。
 
 在终端中双击文字可按标点和符号选择词段。例如双击 `level=ERROR,host=api` 里的 `ERROR`，只会选中 `ERROR`。
+
+## SSH 会话日志
+
+新建或编辑 SSH 会话时，可勾选「记录会话日志」，默认关闭。启用后，终端输入和输出按本机日期追加到 `会话名称-YYYY-MM-DD.txt`，每天一个文件，每行以时间戳和 `IN` 或 `OUT` 开头。
+
+在「设置 → 终端 → 会话日志」可以更改位置，默认使用应用数据目录下的 `logs`。会话的记录开关和保存目录从下次连接起生效。日志是纯文本，可能包含远程终端里的敏感输入或输出。连接窗口里的登录密码和私钥口令独立处理。
 
 ## 本地数据与迁移
 
@@ -87,6 +93,8 @@ flowchart TD
 统计范围包括 x-shell 主进程、本地 Shell 子进程，以及本次应用启动对应的 WebKit WebContent、GPU 和 Networking 进程。物理内存取自 `vmmap -summary`，RSS 取自 `ps`，多个进程共用的内存页可能在 RSS 中重复计入。当前一个标签最多显示两个终端，因此 4 和 16 个会话的分屏场景使用多个标签。表格统计范围是 macOS 上的本地终端，Windows、持续 SSH 输出、SFTP 和 VNC 工作负载需要分别测量。
 
 ## 应用内更新
+
+v1.0.3 新增 SSH 会话日志，并关闭新建或编辑会话时用户名字段的自动大写和纠错。
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标，也可以在「设置 → 软件更新」手动检查。点击「下载并安装」后可查看进度，应用会在安装前校验下载包的发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 

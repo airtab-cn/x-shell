@@ -74,6 +74,7 @@ function App() {
   const [trust, setTrust] = useState<Extract<AppEvent, {type: 'trust'}>[]>([]);
   const [file, setFile] = useState<string>();
   const [notice, setNotice] = useState('');
+  const [logError, setLogError] = useState('');
   const surfaces = useRef(new Map<string, Surface>());
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
@@ -95,6 +96,13 @@ function App() {
   const report = (error: unknown) => toast(t(errorText(error)));
 
   useEffect(() => {
+    if (logError) {
+      toast(t(logError));
+      setLogError('');
+    }
+  }, [logError, t]);
+
+  useEffect(() => {
     void api.snapshot().then(value => {
       setProfiles(value.profiles);
       setGroups(value.groups);
@@ -114,6 +122,8 @@ function App() {
         else api.ack(event.id, event.data.byteLength);
       } else if (event.type === 'trust') {
         setTrust(list => [...list, event]);
+      } else if (event.type === 'logError') {
+        setLogError(event.message);
       } else if (event.type === 'state') {
         if (tabsRef.current.some(tab => tab.panes.some(pane => pane.run === event.id && pane.connection.kind === 'vnc'))) return;
         updateConnectionState(event.id, event.state, event.message);
@@ -289,7 +299,7 @@ function App() {
     const inputs = inputTargets(tab, pane.id, user).map(target => {
       const surface = surfaces.current.get(target.run);
       if (track) surface?.trackInput(text);
-      return { id: target.run, data: paste ? surface?.paste(text) ?? text : text };
+      return { id: target.run, data: paste ? surface?.paste(text) ?? text : text, user };
     });
     if (inputs.length) void api.input(inputs).catch(report);
   }

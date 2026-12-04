@@ -115,6 +115,7 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
         </div>
         <h3>{t("文字颜色")}</h3>
         <TerminalColors {...{ settings, dark, update }} />
+        <SessionLogSettings />
       </>}
       {section === 'highlights' && <Highlights rules={settings.highlights} update={update} />}
       {section === 'keys' && <ShortcutSettings shortcuts={settings.shortcuts} update={update} />}
@@ -134,6 +135,36 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
     </section>
     </div>
   </Modal>;
+}
+
+function SessionLogSettings() {
+  const t = useTranslation();
+  const [directory, setDirectory] = useState<{ path: string; custom: boolean }>();
+  const [changing, setChanging] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void api.sessionLogDirectory().then(setDirectory).catch(failure => setError(errorText(failure)));
+  }, []);
+  async function change(action: 'choose' | 'reset') {
+    setChanging(true);
+    setError('');
+    try { setDirectory(await api.sessionLogDirectory(action)); }
+    catch (failure) { setError(errorText(failure)); }
+    finally { setChanging(false); }
+  }
+  return <>
+    <h3>{t('会话日志')}</h3>
+    <div className="settings-group">
+      <div className="settings-row log-directory-row">
+        <span><strong>{t('日志保存目录')}</strong><small title={directory?.path}>{directory?.path}</small></span>
+        <button className="button compact" disabled={changing} onClick={() => void change('choose')}>{t('选择')}</button>
+        {directory?.custom && <button className="button subtle compact" disabled={changing}
+          onClick={() => void change('reset')}>{t('重置')}</button>}
+      </div>
+    </div>
+    <p className="muted">{t('在 SSH 会话中开启记录。日志以纯文本保存，可能包含终端中输入的敏感信息。')}</p>
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+  </>;
 }
 
 function UpdateSettings({ updater, hasOpenTabs }: { updater: ReturnType<typeof useUpdater>; hasOpenTabs: boolean }) {
