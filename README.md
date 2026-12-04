@@ -4,6 +4,16 @@
 
 x-shell is a desktop terminal for macOS and Windows. It brings local shells, SSH, SFTP, and VNC into one tabbed workspace. A Rust connection core manages sessions while Tauri uses the operating system’s WebView for the interface.
 
+## Screenshots
+
+![x-shell workspace with grouped sessions, two SSH panes, synchronized input, and quick commands](docs/screenshots/workspace.en.png)
+
+Screenshots from x-shell on macOS with sample sessions. Select either image below to view it at full size.
+
+| New connection | Settings |
+| --- | --- |
+| [![New connection dialog with SSH, SFTP, VNC, and searchable session groups](docs/screenshots/new-connection.en.png)](docs/screenshots/new-connection.en.png) | [![Appearance settings with language, theme, accent color, and background controls](docs/screenshots/settings.en.png)](docs/screenshots/settings.en.png) |
+
 ## Install
 
 | Platform | Installer | Installation |
