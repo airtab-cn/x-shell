@@ -8,10 +8,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.0/x-shell_1.0.0_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.0/x-shell_1.0.0_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/x-shell_1.0.1_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/x-shell_1.0.1_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.0/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
