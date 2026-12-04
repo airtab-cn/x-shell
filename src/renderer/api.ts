@@ -79,6 +79,7 @@ export const api: API = {
   deleteCommand: id => invoke('delete_command', { id }),
   settings: patch => invoke('settings', { patch }),
   chooseKey: () => invoke('choose_key'),
+  sessionLogDirectory: action => invoke('session_log_directory', { action }),
   background: async action => loadBackground(await invoke('background', { action })),
   trustedHosts: () => invoke('trusted_hosts'),
   forgetHost: (host, port) => invoke('forget_host', { host, port }),

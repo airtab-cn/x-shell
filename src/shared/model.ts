@@ -15,6 +15,7 @@ export interface Profile {
   auth: 'password' | 'key';
   keyPath: string;
   keepAlive: boolean;
+  logEnabled: boolean;
   hasSecret: boolean;
 }
 
@@ -108,13 +109,14 @@ export interface TrustedHost {
 
 export type SessionState = 'connecting' | 'ready' | 'closed' | 'error';
 export type TrustDecision = 'once' | 'save' | 'reject';
-export type ShellInput = { id: string; data: string };
+export type ShellInput = { id: string; data: string; user: boolean };
 export interface RemoteItem { name: string; directory: boolean; size: number }
 export interface RemoteDirectory { path: string; items: RemoteItem[] }
 
 export type AppEvent =
   | { type: 'output'; id: string; data: Uint8Array }
   | { type: 'state'; id: string; state: SessionState; message?: string }
+  | { type: 'logError'; id: string; message: string }
   | { type: 'trust'; id: string; challenge: string; candidate: TrustedHost; previous?: TrustedHost }
   | { type: 'transfer'; id: string; name: string; sent: number; total: number; status: 'running' | 'done' | 'error' | 'cancelled'; message?: string };
 
@@ -139,6 +141,7 @@ export interface API {
   deleteCommand(id: string): Promise<void>;
   settings(patch: Partial<Settings>): Promise<Settings>;
   chooseKey(): Promise<string | null>;
+  sessionLogDirectory(action?: 'choose' | 'reset'): Promise<{ path: string; custom: boolean }>;
   background(action: 'choose' | 'remove'): Promise<Background | null>;
   trustedHosts(): Promise<TrustedHost[]>;
   forgetHost(host: string, port: number): Promise<void>;

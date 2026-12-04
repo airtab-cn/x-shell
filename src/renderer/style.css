@@ -385,6 +385,7 @@ html[dir=rtl] .connect-picker-trigger svg:last-child { transform: scaleX(-1); }
 .settings-row + .settings-row { border-top: 1px solid var(--edge-subtle); }
 .settings-row strong { display: block; color: var(--text); font-weight: 570; }
 .settings-row small { display: block; margin-top: 3px; color: var(--muted); }
+.log-directory-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .settings-select, .settings-row.range-row > span:last-child { width: min(53%, 235px); }
 .settings-select { position: relative; flex-shrink: 0; }
 .settings-select-trigger {

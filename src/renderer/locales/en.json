@@ -330,5 +330,16 @@
   "检查更新失败，请稍后重试。": "Couldn’t check for updates. Try again later.",
   "重启失败，请重新打开应用。": "Couldn’t restart. Reopen the app.",
   "安装更新失败，请重试。": "Couldn’t install the update. Try again.",
-  "查看更新说明": "View release notes"
+  "查看更新说明": "View release notes",
+  "会话日志": "Session logs",
+  "记录会话日志": "Record session log",
+  "日志保存目录": "Log directory",
+  "选择日志保存目录": "Choose log directory",
+  "恢复默认": "Reset to default",
+  "日志以纯文本保存，可能包含终端中输入的敏感信息。": "Logs are stored in plain text and may include sensitive terminal input.",
+  "在 SSH 会话中开启记录。日志以纯文本保存，可能包含终端中输入的敏感信息。": "Enable logging in an SSH session. Logs are plain text and may include sensitive terminal input.",
+  "无法读取日志保存目录": "Could not read the log directory",
+  "无法启动会话日志记录": "Could not start session logging",
+  "会话日志写入积压，已停止记录": "Session logging stopped because the write queue is full",
+  "无法写入会话日志，已停止记录": "Session logging stopped because the log could not be written"
 }

@@ -36,7 +36,7 @@ pub struct Profile {
     pub id: String,
     #[serde(default)]
     pub protocol: Protocol,
-    name: String,
+    pub name: String,
     #[serde(default)]
     group: String,
     #[serde(default)]
@@ -47,6 +47,8 @@ pub struct Profile {
     pub auth: AuthMode,
     pub key_path: String,
     pub keep_alive: bool,
+    #[serde(default)]
+    pub log_enabled: bool,
     #[serde(default)]
     has_secret: bool,
 }
@@ -112,6 +114,7 @@ impl Profile {
             return Err("请填写有效的主机、端口、用户名和认证信息".into());
         }
         self.has_secret = false;
+        self.log_enabled &= self.protocol == Protocol::Ssh;
         Ok(self)
     }
 }
@@ -172,6 +175,7 @@ fn parse_highlights(value: &Value) -> Option<Vec<HighlightRule>> {
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    pub log_directory: Option<PathBuf>,
     language: String,
     theme: String,
     accent_color: String,
@@ -192,6 +196,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            log_directory: None,
             language: "zh-Hans".into(),
             theme: "dark".into(),
             accent_color: "#ff2534".into(),
@@ -236,6 +241,17 @@ impl Settings {
     }
 
     fn patch(&mut self, patch: Value) {
+        if let Some(value) = patch.get("logDirectory") {
+            if value.is_null() {
+                self.log_directory = None;
+            } else if let Some(path) = value
+                .as_str()
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+            {
+                self.log_directory = Some(path);
+            }
+        }
         if let Some(language) = patch["language"].as_str() {
             const LANGUAGES: &str = include_str!("../../src/shared/languages.json");
             if serde_json::from_str::<Value>(LANGUAGES)
@@ -796,6 +812,7 @@ impl Store {
                 port: session.port,
                 user: session.user.clone(),
                 keep_alive: session.keep_alive,
+                log_enabled: false,
                 auth: AuthMode::Password,
                 key_path: String::new(),
                 has_secret: false,
@@ -1430,6 +1447,7 @@ mod tests {
                 auth,
                 key_path: "/test/key".into(),
                 keep_alive: true,
+                log_enabled: false,
                 has_secret: false,
             },
             secret: "fake-test-login-password".into(),

@@ -1,10 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod session_backup;
+mod session_log;
 mod storage;
 
 use rfd::{AsyncFileDialog, MessageDialog, MessageLevel};
 use serde::{Deserialize, Serialize};
+use session_log::LogWriter;
 use std::{
     fs::{File, OpenOptions},
     io::Cursor,
@@ -21,7 +23,8 @@ use tauri::{
 };
 use uuid::Uuid;
 use x_shell_connection::{
-    Auth, Event, HostKey, LocalTransfer, RemoteDirectory, Sessions, Size, SshTarget, Target,
+    Auth, Event, Events, HostKey, InputObserver, LocalTransfer, RemoteDirectory, Sessions, Size,
+    SshTarget, Target,
 };
 use zeroize::Zeroizing;
 
@@ -31,6 +34,8 @@ const RELEASE_NOTES_URL: &str = "https://github.com/airtab-cn/x-shell/releases/l
 struct Workspace {
     store: Mutex<Store>,
     sessions: Sessions,
+    logs: Mutex<Option<LogWriter>>,
+    default_log_directory: PathBuf,
     backup: Mutex<Option<(String, PathBuf)>>,
     _lock: File,
 }
@@ -74,7 +79,7 @@ struct SshConnection {
     secret: Option<String>,
 }
 
-fn ssh_target(state: &Workspace, connection: SshConnection) -> Result<SshTarget> {
+fn ssh_target(state: &Workspace, connection: SshConnection) -> Result<(SshTarget, Option<String>)> {
     let store = state.store();
     let (profile, previous_secret) = if connection.temporary {
         (connection.profile.validate()?, String::new())
@@ -99,14 +104,18 @@ fn ssh_target(state: &Workspace, connection: SshConnection) -> Result<SshTarget>
             passphrase: secret,
         },
     };
-    Ok(SshTarget {
-        host: profile.host,
-        port: profile.port,
-        user: profile.user,
-        auth,
-        keep_alive: profile.keep_alive,
-        previous,
-    })
+    let log_name = profile.log_enabled.then_some(profile.name);
+    Ok((
+        SshTarget {
+            host: profile.host,
+            port: profile.port,
+            user: profile.user,
+            auth,
+            keep_alive: profile.keep_alive,
+            previous,
+        },
+        log_name,
+    ))
 }
 
 #[tauri::command]
@@ -331,6 +340,56 @@ async fn choose_key(window: WebviewWindow) -> Result<Option<String>> {
         .map(|file| file.path().to_string_lossy().into_owned()))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionLogDirectory {
+    path: String,
+    custom: bool,
+}
+
+#[tauri::command]
+async fn session_log_directory(
+    window: WebviewWindow,
+    state: State<'_, Workspace>,
+    action: Option<String>,
+) -> Result<SessionLogDirectory> {
+    let current = state.store().settings(None)?;
+    let path = current
+        .log_directory
+        .as_ref()
+        .unwrap_or(&state.default_log_directory);
+    let settings = match action.as_deref() {
+        Some("choose") => match AsyncFileDialog::new()
+            .set_parent(&window)
+            .set_title(dialog_text(&window, "选择日志保存目录"))
+            .set_directory(path)
+            .pick_folder()
+            .await
+        {
+            Some(folder) => {
+                let path = folder.path().to_str().ok_or("无法读取日志保存目录")?;
+                state
+                    .store()
+                    .settings(Some(serde_json::json!({ "logDirectory": path })))?
+            }
+            None => current,
+        },
+        Some("reset") => state
+            .store()
+            .settings(Some(serde_json::json!({ "logDirectory": null })))?,
+        _ => current,
+    };
+    Ok(SessionLogDirectory {
+        custom: settings.log_directory.is_some(),
+        path: settings
+            .log_directory
+            .as_ref()
+            .unwrap_or(&state.default_log_directory)
+            .to_string_lossy()
+            .into_owned(),
+    })
+}
+
 fn read_background(path: &Path) -> Result<(String, Vec<u8>)> {
     if path.metadata().map_err(error)?.len() > 20 * 1024 * 1024 {
         return Err("请选择 20 MB 以内的图片".into());
@@ -418,10 +477,13 @@ async fn shell_open(
     output: Channel<Response>,
     events: Channel<Event>,
 ) -> Result<()> {
-    let target = match connection {
-        Connection::Local => Target::Local,
-        Connection::Ssh(config) => Target::Ssh(ssh_target(&state, config)?),
-        Connection::Sftp(config) => Target::Sftp(ssh_target(&state, config)?),
+    let (target, log_name) = match connection {
+        Connection::Local => (Target::Local, None),
+        Connection::Ssh(config) => {
+            let (target, log_name) = ssh_target(&state, config)?;
+            (Target::Ssh(target), log_name)
+        }
+        Connection::Sftp(config) => (Target::Sftp(ssh_target(&state, config)?.0), None),
         Connection::Vnc { host, port } => {
             let host = host.trim();
             if host.is_empty()
@@ -433,18 +495,55 @@ async fn shell_open(
             {
                 return Err("请输入有效的 VNC 主机和端口".into());
             }
-            Target::Vnc {
-                host: host.into(),
-                port,
-            }
+            (
+                Target::Vnc {
+                    host: host.into(),
+                    port,
+                },
+                None,
+            )
         }
     };
-    state.sessions.start(
+    let events: Events = Arc::new(move |event| events.send(event).is_ok());
+    let recorder = if let Some(name) = log_name {
+        let directory = state
+            .store()
+            .settings(None)?
+            .log_directory
+            .unwrap_or_else(|| state.default_log_directory.clone());
+        let mut logger = state.logs.lock().unwrap();
+        if logger.is_none() {
+            *logger = LogWriter::start().ok();
+        }
+        match logger.as_ref() {
+            Some(logger) => {
+                Some(logger.record(Uuid::new_v4().to_string(), &name, directory, events.clone()))
+            }
+            None => {
+                events(Event::LogError {
+                    message: "无法启动会话日志记录".into(),
+                });
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let observe_input = recorder
+        .clone()
+        .map(|log| Arc::new(move |text: &str| log.push(true, text.as_bytes())) as InputObserver);
+    state.sessions.start_observed(
         id,
         target,
         Size::new(cols, rows),
-        Arc::new(move |data| output.send(Response::new(data)).is_ok()),
-        Arc::new(move |event| events.send(event).is_ok()),
+        Arc::new(move |data| {
+            if let Some(log) = &recorder {
+                log.push(false, &data);
+            }
+            output.send(Response::new(data)).is_ok()
+        }),
+        events,
+        observe_input,
     )
 }
 
@@ -457,14 +556,16 @@ fn shell_close(state: State<'_, Workspace>, id: String) {
 struct Input {
     id: String,
     data: String,
+    #[serde(default)]
+    user: bool,
 }
 
 #[tauri::command]
 fn shell_input(state: State<'_, Workspace>, inputs: Vec<Input>) -> Result<()> {
-    state.sessions.input(
+    state.sessions.input_with_source(
         inputs
             .into_iter()
-            .map(|input| (input.id, input.data))
+            .map(|input| (input.id, input.data, input.user))
             .collect(),
     )
 }
@@ -608,6 +709,8 @@ fn open_workspace(path: &Path) -> Result<Workspace> {
     Ok(Workspace {
         store: Mutex::new(store),
         sessions: Sessions::default(),
+        logs: Mutex::new(None),
+        default_log_directory: path.join("logs"),
         backup: Mutex::new(None),
         _lock: lock,
     })
@@ -658,6 +761,7 @@ fn main() {
             delete_command,
             settings,
             choose_key,
+            session_log_directory,
             background,
             background_image,
             trusted_hosts,
@@ -689,6 +793,9 @@ fn main() {
             ) {
                 if let Some(workspace) = handle.try_state::<Workspace>() {
                     workspace.sessions.close_all();
+                    if matches!(event, tauri::RunEvent::Exit) {
+                        workspace.logs.lock().unwrap().take();
+                    }
                 }
             }
         }),
