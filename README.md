@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Download x-shell](https://github.com/airtab-cn/x-shell/releases/latest) · [Report an issue](https://github.com/airtab-cn/x-shell/issues)
 
-x-shell is an open-source desktop terminal for macOS and Windows. It brings local shells, SSH, SFTP, and VNC into one tabbed workspace. A Rust connection core manages sessions while Tauri uses the operating system’s WebView for the interface.
+x-shell is a desktop terminal for macOS and Windows. It brings local shells, SSH, SFTP, and VNC into one tabbed workspace. A Rust connection core manages sessions while Tauri uses the operating system’s WebView for the interface.
 
 ## Install
 
@@ -111,4 +111,10 @@ For maintainers, push a release tag matching the package version from the approv
 
 ## License
 
-x-shell is released under the [Apache License 2.0](LICENSE). The Windows and macOS distributions include license notices for the bundled [noVNC viewer](https://github.com/novnc/noVNC).
+The [x-shell Software License](LICENSE) sets out three grants for software supplied under its terms.
+
+- **Free personal use.** Individuals may use, modify, and build x-shell privately for noncommercial purposes.
+- **Paid business use.** Businesses need a paid license for internal use, including work on a personal device.
+- **Paid commercial redistribution.** Selling original packages or modified builds, bundling them for sale, and white-label distribution require a separate written license and payment.
+
+The agreement can apply to copies of v1.0.0 issued under its terms. Prior Apache 2.0 grants and third-party licenses, including the bundled [noVNC viewer's license](https://github.com/novnc/noVNC), continue to apply to their corresponding material. Contact the [project maintainer](https://github.com/airtab-cn) for commercial licensing.

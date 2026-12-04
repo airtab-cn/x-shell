@@ -2,7 +2,7 @@
 
 [English](README.md) · [下载安装](https://github.com/airtab-cn/x-shell/releases/latest) · [提交问题](https://github.com/airtab-cn/x-shell/issues)
 
-x-shell 是适用于 macOS 和 Windows 的开源桌面终端，将本地 Shell、SSH、SFTP 和 VNC 集成在同一个多标签工作区。Rust 核心负责连接与会话，Tauri 使用操作系统的 WebView 绘制界面。
+x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH、SFTP 和 VNC 集成在同一个多标签工作区。Rust 核心负责连接与会话，Tauri 使用操作系统的 WebView 绘制界面。
 
 ## 安装
 
@@ -111,4 +111,10 @@ npm run dev
 
 ## 许可证
 
-x-shell 使用 [Apache License 2.0](LICENSE)。macOS 和 Windows 安装包附带 [noVNC 远程桌面组件](https://github.com/novnc/noVNC)的许可证声明。
+按 [x-shell 软件许可协议](LICENSE)提供的软件适用以下授权。
+
+- **个人非商业使用免费。** 自然人可为私人用途使用、修改及构建软件。
+- **企业使用付费。** 企业内部使用须购买商业使用许可，使用个人设备开展企业工作也适用。
+- **商业再分发单独付费。** 原样打包出售、修改后出售、捆绑销售或贴牌销售，均须另行取得书面授权并付费。
+
+v1.0.0 可以按本协议另行发行。先前授予的 Apache 2.0 许可和 [noVNC](https://github.com/novnc/noVNC) 等第三方组件的许可继续适用于各自的材料。购买商业授权可联系[项目维护者](https://github.com/airtab-cn)。
