@@ -4,6 +4,16 @@
 
 x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH、SFTP 和 VNC 集成在同一个多标签工作区。Rust 核心负责连接与会话，Tauri 使用操作系统的 WebView 绘制界面。
 
+## 界面截图
+
+![x-shell 主工作区，显示会话分组、SSH 双窗格、同步输入和快捷命令](docs/screenshots/workspace.zh-CN.png)
+
+截图来自 macOS 上的 x-shell 工作区，使用演示会话。点击下方图片可查看原图。
+
+| 新建连接 | 设置 |
+| --- | --- |
+| [![新建连接窗口，显示 SSH、SFTP、VNC 和可搜索的会话分组](docs/screenshots/new-connection.zh-CN.png)](docs/screenshots/new-connection.zh-CN.png) | [![外观设置，显示语言、主题、主题色和窗口背景选项](docs/screenshots/settings.zh-CN.png)](docs/screenshots/settings.zh-CN.png) |
+
 ## 安装
 
 | 平台 | 安装包 | 安装方式 |
