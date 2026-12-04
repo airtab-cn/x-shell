@@ -329,5 +329,6 @@
   "继续": "Doorgaan",
   "检查更新失败，请稍后重试。": "Controleren op updates is mislukt. Probeer het later opnieuw.",
   "重启失败，请重新打开应用。": "Opnieuw starten is mislukt. Open de app opnieuw.",
-  "安装更新失败，请重试。": "De update kon niet worden geïnstalleerd. Probeer het opnieuw."
+  "安装更新失败，请重试。": "De update kon niet worden geïnstalleerd. Probeer het opnieuw.",
+  "查看更新说明": "Versieopmerkingen bekijken"
 }

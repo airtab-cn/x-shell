@@ -8,10 +8,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/x-shell_1.0.1_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/x-shell_1.0.1_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -30,6 +30,8 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 | 终端设置 | 可调整字体、光标、输入与输出颜色、回看行数和快捷键。可自定义不区分大小写的关键词高亮，默认规则包含 `success`、`error` 和 `warning`。 |
 
 macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘⇧T**，Windows 按 **Ctrl+Shift+T** 打开本地终端。
+
+在终端中双击文字可按标点和符号选择词段。例如双击 `level=ERROR,host=api` 里的 `ERROR`，只会选中 `ERROR`。
 
 ## 本地数据与迁移
 
@@ -87,6 +89,8 @@ flowchart TD
 ## 应用内更新
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标，也可以在「设置 → 软件更新」手动检查。点击「下载并安装」后可查看进度，应用会在安装前校验下载包的发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
+
+在同一页面点击「查看更新说明」，可在浏览器中打开 [GitHub 最新发布说明](https://github.com/airtab-cn/x-shell/releases/latest)。v1.0.2 新增了这个入口，并修复了终端末行遮挡和双击选词跨过标点的问题。
 
 macOS 的更新制品是应用归档，Windows 的更新制品是 NSIS 安装程序。本次在隔离的 Mac 上验证了升级到 v1.0.0、更新后重启，以及篡改制品被拒绝。Windows 更新包已构建并校验签名，本次未在 Windows 桌面实测交互式升级。
 

@@ -329,5 +329,6 @@
   "继续": "Fortsæt",
   "检查更新失败，请稍后重试。": "Kunne ikke søge efter opdateringer. Prøv igen senere.",
   "重启失败，请重新打开应用。": "Kunne ikke genstarte. Åbn appen igen.",
-  "安装更新失败，请重试。": "Kunne ikke installere opdateringen. Prøv igen."
+  "安装更新失败，请重试。": "Kunne ikke installere opdateringen. Prøv igen.",
+  "查看更新说明": "Se udgivelsesnoter"
 }

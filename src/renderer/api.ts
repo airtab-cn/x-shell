@@ -62,7 +62,7 @@ export const api: API = {
     refresh();
     return () => { disposed = true; cancelAnimationFrame(frame); unsubscribe?.(); };
   },
-  openGitHub: () => invoke('open_github'),
+  openGitHub: page => invoke('open_github', { latestRelease: page === 'latestRelease' }),
   async snapshot() {
     const snapshot = await invoke<NativeSnapshot>('snapshot');
     return { ...snapshot, background: await loadBackground(snapshot.background) };

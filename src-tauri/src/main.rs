@@ -26,6 +26,7 @@ use x_shell_connection::{
 use zeroize::Zeroizing;
 
 const GITHUB_URL: &str = "https://github.com/airtab-cn/x-shell";
+const RELEASE_NOTES_URL: &str = "https://github.com/airtab-cn/x-shell/releases/latest";
 
 struct Workspace {
     store: Mutex<Store>,
@@ -125,13 +126,18 @@ fn titlebar_mode(window: WebviewWindow) -> Result<&'static str> {
 }
 
 #[tauri::command]
-async fn open_github() -> Result<()> {
+async fn open_github(latest_release: Option<bool>) -> Result<()> {
+    let url = if latest_release.unwrap_or(false) {
+        RELEASE_NOTES_URL
+    } else {
+        GITHUB_URL
+    };
     #[cfg(windows)]
     {
         use std::ptr::{null, null_mut};
         use windows_sys::Win32::UI::Shell::ShellExecuteW;
 
-        let url: Vec<u16> = GITHUB_URL.encode_utf16().chain([0]).collect();
+        let url: Vec<u16> = url.encode_utf16().chain([0]).collect();
         let result = unsafe { ShellExecuteW(null_mut(), null(), url.as_ptr(), null(), null(), 1) };
         if result as isize <= 32 {
             return Err("无法打开 GitHub".into());
@@ -140,14 +146,14 @@ async fn open_github() -> Result<()> {
     }
     #[cfg(not(windows))]
     {
-        tauri::async_runtime::spawn_blocking(|| {
+        tauri::async_runtime::spawn_blocking(move || {
             let program = if cfg!(target_os = "macos") {
                 "/usr/bin/open"
             } else {
                 "xdg-open"
             };
             let status = std::process::Command::new(program)
-                .arg(GITHUB_URL)
+                .arg(url)
                 .status()
                 .map_err(error)?;
             if status.success() {

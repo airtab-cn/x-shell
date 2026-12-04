@@ -329,5 +329,6 @@
   "继续": "Fortfahren",
   "检查更新失败，请稍后重试。": "Updates konnten nicht gesucht werden. Versuche es später erneut.",
   "重启失败，请重新打开应用。": "Neustart fehlgeschlagen. Öffne die App erneut.",
-  "安装更新失败，请重试。": "Das Update konnte nicht installiert werden. Versuche es erneut."
+  "安装更新失败，请重试。": "Das Update konnte nicht installiert werden. Versuche es erneut.",
+  "查看更新说明": "Versionshinweise ansehen"
 }
