@@ -637,6 +637,7 @@ function App() {
                     onFocus={() => focusPane(tab, pane)}
                     onInput={(data, user) => sendInput(tab.id, pane, data, user)}
                     onPaste={text => sendInput(tab.id, pane, text, true, true)}
+                    onClipboardError={report}
                     onOpenError={message => updateConnectionState(pane.run, 'error', message)}
                     onReconnect={() => reconnect(pane)}
                     onClose={() => requestClose(t("关闭当前会话"), { tab: tab.id, pane: pane.id })}
@@ -704,12 +705,14 @@ function App() {
       message={t('删除分组「{0}」？没有其他分组的会话将移到根目录。', dialog.group)}
       confirm={() => removeGroup(dialog.group)} close={() => setDialog(undefined)} />}
     {dialog?.kind === 'closeSessions' && <Modal title={dialog.title} close={() => setDialog(undefined)}>
-      <div className="form-body">
+      <div className="form-body confirmation-body" data-autofocus tabIndex={-1}>
         <p className="muted">{t("确认断开以下 {0} 个会话？", dialog.names.length)}</p>
         <div className="targets close-session-targets">{dialog.names.map((name, index) => <code key={index}>{name}</code>)}</div>
       </div>
-      <footer className="dialog-actions"><button data-autofocus className="button" onClick={() => setDialog(undefined)}>{t("取消")}</button>
-        <button className="button warning" onClick={() => closeSessions(dialog.target)}>{t("确认关闭")}</button></footer>
+      <footer className="dialog-actions"><div className="confirmation-buttons">
+        <button className="button" onClick={() => setDialog(undefined)}>{t("取消")}</button>
+        <button className="button warning" onClick={() => closeSessions(dialog.target)}>{t("确认关闭")}</button>
+      </div></footer>
     </Modal>}
     {dialog?.kind === 'rm' && <Modal title={t("确认使用快捷命令")} icon={<AlertTriangle className="amber" />} close={() => setDialog(undefined)}>
       <div className="form-body">

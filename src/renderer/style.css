@@ -242,6 +242,8 @@ dialog::backdrop { background: var(--backdrop); }
 .dialog-head h2 svg { width: 18px; height: 18px; }
 .dialog-actions { display: flex; justify-content: end; gap: 7px; padding: 11px 15px; border-top: 1px solid var(--edge-subtle); }
 .form-body { display: grid; gap: 11px; padding: 15px; }
+.confirmation-body:focus { outline: none; }
+.confirmation-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(78px, 1fr); gap: 7px; }
 .form-body label, .form-body .field { display: grid; gap: 4px; min-width: 0; color: var(--muted); }
 .form-body input:not([type=range],[type=checkbox]), .form-body select { min-width: 0; width: 100%; padding: 6px 8px; }
 .form-body .field strong { color: var(--text); }

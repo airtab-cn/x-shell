@@ -14,6 +14,7 @@ import { paneName } from './panes';
 import type { Pane, Surface } from './panes';
 import { terminalDisplay } from './terminal-display';
 import { terminalColors } from './terminal-colors';
+import { fixMacTerminalInput } from './terminal-input';
 import { setTerminalWordBoundaries } from './terminal-selection';
 
 // xterm 6 also emits device and focus replies through onData. Its input signal
@@ -49,6 +50,7 @@ interface Props {
   onFocus(): void;
   onInput(data: string, user: boolean): void;
   onPaste(text: string): void;
+  onClipboardError(error: unknown): void;
   onOpenError(error: string): void;
   onReconnect(): void;
   onClose(): void;
@@ -95,6 +97,7 @@ export function TerminalPane(props: Props) {
     term.loadAddon(fit);
     term.open(element);
     setTerminalWordBoundaries(term);
+    const stopInputFix = api.platform === 'darwin' ? fixMacTerminalInput(term) : undefined;
     termRef.current = term;
     const colors = terminalColors(term);
     colors.update(settings.highlights, inputColor, outputColor);
@@ -116,7 +119,26 @@ export function TerminalPane(props: Props) {
       event.preventDefault();
       latest.current.onPaste(text);
     };
+    const pasteClipboard = () => {
+      void api.paste().then(text => {
+        if (termRef.current === term) latest.current.onPaste(text);
+      }).catch(error => latest.current.onClipboardError(error));
+    };
+    const copyOnDoubleClick = (event: MouseEvent) => {
+      if (event.button === 0 && latest.current.settings.doubleClickCopy &&
+        term.modes.mouseTrackingMode === 'none' && term.hasSelection()) api.copy(term.getSelection());
+    };
+    const pasteOnRightClick = (event: MouseEvent) => {
+      if (event.button !== 2 || !latest.current.settings.rightClickPaste ||
+        latest.current.pane.state !== 'ready' || term.modes.mouseTrackingMode !== 'none') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      term.focus();
+      pasteClipboard();
+    };
     element.addEventListener('paste', paste, true);
+    element.addEventListener('dblclick', copyOnDoubleClick);
+    element.addEventListener('contextmenu', pasteOnRightClick, true);
     term.attachCustomKeyEventHandler(event => {
       if (event.type !== 'keydown') return true;
       const action = shortcutAction(event, latest.current.settings.shortcuts, api.platform);
@@ -127,7 +149,7 @@ export function TerminalPane(props: Props) {
       }
       if (action === 'paste') {
         event.preventDefault();
-        if (!event.repeat) void api.paste().then(text => latest.current.onPaste(text));
+        if (!event.repeat) pasteClipboard();
         return false;
       }
       if (action === 'find') {
@@ -172,6 +194,9 @@ export function TerminalPane(props: Props) {
       observer.disconnect();
       cancelAnimationFrame(queuedFit);
       element.removeEventListener('paste', paste, true);
+      element.removeEventListener('dblclick', copyOnDoubleClick);
+      element.removeEventListener('contextmenu', pasteOnRightClick, true);
+      stopInputFix?.();
       userMarker?.dispose();
       dataListener.dispose();
       fitListener.dispose();

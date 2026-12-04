@@ -184,6 +184,8 @@ pub struct Settings {
     cursor: String,
     scrollback: u16,
     confirm_rm: bool,
+    double_click_copy: bool,
+    right_click_paste: bool,
     collapsed: bool,
     background_shade: u16,
     window_transparency: u16,
@@ -205,6 +207,8 @@ impl Default for Settings {
             cursor: "block".into(),
             scrollback: 2000,
             confirm_rm: true,
+            double_click_copy: false,
+            right_click_paste: false,
             collapsed: false,
             background_shade: 0,
             window_transparency: 0,
@@ -330,6 +334,12 @@ impl Settings {
         }
         if let Some(value) = patch["confirmRm"].as_bool() {
             self.confirm_rm = value;
+        }
+        if let Some(value) = patch["doubleClickCopy"].as_bool() {
+            self.double_click_copy = value;
+        }
+        if let Some(value) = patch["rightClickPaste"].as_bool() {
+            self.right_click_paste = value;
         }
         if let Some(value) = patch["collapsed"].as_bool() {
             self.collapsed = value;
@@ -1321,10 +1331,14 @@ mod tests {
                 .unwrap()
                 .has_secret
         );
+        let legacy: Settings = serde_json::from_str(r#"{"backgroundShade":34}"#).unwrap();
+        assert!(!legacy.double_click_copy);
+        assert!(!legacy.right_click_paste);
         store
-            .settings(Some(
-                serde_json::json!({"confirmRm": false, "backgroundShade": 34}),
-            ))
+            .settings(Some(serde_json::json!({
+                "confirmRm": false, "backgroundShade": 34,
+                "doubleClickCopy": true, "rightClickPaste": true
+            })))
             .unwrap();
         let background = store
             .set_background(Some(("test.jpg".into(), vec![2, 4, 6])))
@@ -1353,12 +1367,19 @@ mod tests {
         assert!(snapshot.profiles[0].has_secret);
         assert_eq!(snapshot.commands[0].scope, "server");
         assert!(!snapshot.settings.confirm_rm);
+        assert!(snapshot.settings.double_click_copy);
+        assert!(snapshot.settings.right_click_paste);
         assert_eq!(snapshot.settings.background_shade, 34);
         assert_eq!(snapshot.settings.window_transparency, 0);
         assert_eq!(
             store.profile("server").unwrap().unwrap().1,
             "sqlcipher-test-secret"
         );
+        let settings = store
+            .settings(Some(serde_json::json!({"rightClickPaste": false})))
+            .unwrap();
+        assert!(settings.double_click_copy);
+        assert!(!settings.right_click_paste);
         drop(store);
         std::fs::remove_dir_all(path).unwrap();
     }
