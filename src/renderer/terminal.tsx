@@ -14,6 +14,7 @@ import { paneName } from './panes';
 import type { Pane, Surface } from './panes';
 import { terminalDisplay } from './terminal-display';
 import { terminalColors } from './terminal-colors';
+import { setTerminalWordBoundaries } from './terminal-selection';
 
 // xterm 6 also emits device and focus replies through onData. Its input signal
 // distinguishes actual user actions so these replies stay on their source connection.
@@ -93,6 +94,7 @@ export function TerminalPane(props: Props) {
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(element);
+    setTerminalWordBoundaries(term);
     termRef.current = term;
     const colors = terminalColors(term);
     colors.update(settings.highlights, inputColor, outputColor);
@@ -146,6 +148,8 @@ export function TerminalPane(props: Props) {
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
+    const screen = element.querySelector('.xterm-screen');
+    if (screen) observer.observe(screen);
     const fitListener = term.onResize(({ cols, rows }) => {
       setDimensions(`${cols} × ${rows}`);
       api.resize(pane.run, cols, rows);
@@ -273,7 +277,7 @@ export function TerminalPane(props: Props) {
       </div>
     </header>
     <div className="terminal-well">
-      <div className="terminal" ref={ref} />
+      <div className="terminal-host" ref={ref} />
       {search && <div className="terminal-search">
         <Search size={14} />
         <input ref={searchInput} placeholder={t("查找")} aria-label={t("查找终端内容")} value={query} onChange={e => { setQuery(e.target.value); find(e.target.value); }}

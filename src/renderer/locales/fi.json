@@ -329,5 +329,6 @@
   "继续": "Jatka",
   "检查更新失败，请稍后重试。": "Päivityksiä ei voitu tarkistaa. Yritä myöhemmin uudelleen.",
   "重启失败，请重新打开应用。": "Uudelleenkäynnistys epäonnistui. Avaa sovellus uudelleen.",
-  "安装更新失败，请重试。": "Päivitystä ei voitu asentaa. Yritä uudelleen."
+  "安装更新失败，请重试。": "Päivitystä ei voitu asentaa. Yritä uudelleen.",
+  "查看更新说明": "Näytä julkaisutiedot"
 }

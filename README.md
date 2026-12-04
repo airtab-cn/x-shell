@@ -8,10 +8,10 @@ x-shell is a desktop terminal for macOS and Windows. It brings local shells, SSH
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/x-shell_1.0.1_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/x-shell_1.0.1_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/x-shell_1.0.2_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.1/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.2/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -30,6 +30,8 @@ Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/downlo
 | Terminal preferences | Set fonts, cursor style, input and output text colors, and scrollback. Highlight keywords regardless of case, with defaults for `success`, `error`, and `warning`. Shortcuts are customizable in Settings. |
 
 Open a new connection with **⌘T** on macOS or **Ctrl+T** on Windows. Open a local terminal with **⌘⇧T** or **Ctrl+Shift+T**.
+
+Double-click a word in the terminal to select it. Punctuation and symbols mark word boundaries. For example, double-clicking `ERROR` in `level=ERROR,host=api` selects `ERROR` on its own.
 
 ## Data and session migration
 
@@ -87,6 +89,8 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 ## In-app updates
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. You can also open **Settings → Software update** to check manually. **Download and install** displays progress and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
+
+Use **View release notes** on the same page to open the [latest release notes](https://github.com/airtab-cn/x-shell/releases/latest) in your browser. Version 1.0.2 adds this shortcut and fixes terminal last-line clipping and double-click selection around punctuation.
 
 The signed download is the application archive on macOS and the NSIS installer on Windows. A macOS test upgraded an isolated build to v1.0.0, verified a successful restart, and confirmed that a tampered package was rejected. The Windows updater payload was built and signature-verified. Interactive Windows updating was not tested in that run.
 

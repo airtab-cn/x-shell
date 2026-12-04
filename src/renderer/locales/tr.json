@@ -329,5 +329,6 @@
   "继续": "Devam et",
   "检查更新失败，请稍后重试。": "Güncellemeler denetlenemedi. Daha sonra tekrar deneyin.",
   "重启失败，请重新打开应用。": "Yeniden başlatılamadı. Uygulamayı yeniden açın.",
-  "安装更新失败，请重试。": "Güncelleme kurulamadı. Tekrar deneyin."
+  "安装更新失败，请重试。": "Güncelleme kurulamadı. Tekrar deneyin.",
+  "查看更新说明": "Sürüm notlarını görüntüle"
 }

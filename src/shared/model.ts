@@ -125,7 +125,7 @@ export type TitlebarMode = 'normal' | 'maximized' | 'fullscreen';
 export interface API {
   platform: string;
   watchTitlebar(update: (mode: TitlebarMode) => void): () => void;
-  openGitHub(): Promise<void>;
+  openGitHub(page?: 'latestRelease'): Promise<void>;
   snapshot(): Promise<Snapshot>;
   createGroup(name: string): Promise<string>;
   deleteGroup(name: string): Promise<void>;

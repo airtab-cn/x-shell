@@ -329,5 +329,6 @@
   "继续": "Pokračovat",
   "检查更新失败，请稍后重试。": "Aktualizace se nepodařilo vyhledat. Zkuste to později.",
   "重启失败，请重新打开应用。": "Aplikaci se nepodařilo restartovat. Otevřete ji znovu.",
-  "安装更新失败，请重试。": "Aktualizaci se nepodařilo nainstalovat. Zkuste to znovu."
+  "安装更新失败，请重试。": "Aktualizaci se nepodařilo nainstalovat. Zkuste to znovu.",
+  "查看更新说明": "Zobrazit poznámky k vydání"
 }

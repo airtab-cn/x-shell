@@ -329,5 +329,6 @@
   "继续": "Magpatuloy",
   "检查更新失败，请稍后重试。": "Hindi masuri kung may update. Subukan ulit mamaya.",
   "重启失败，请重新打开应用。": "Hindi ma-restart ang app. Buksan ito ulit.",
-  "安装更新失败，请重试。": "Hindi ma-install ang update. Subukan ulit."
+  "安装更新失败，请重试。": "Hindi ma-install ang update. Subukan ulit.",
+  "查看更新说明": "Tingnan ang mga tala ng release"
 }

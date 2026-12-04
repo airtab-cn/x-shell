@@ -329,5 +329,6 @@
   "继续": "Folytatás",
   "检查更新失败，请稍后重试。": "Nem sikerült frissítéseket keresni. Próbálja újra később.",
   "重启失败，请重新打开应用。": "Nem sikerült újraindítani. Nyissa meg újra az alkalmazást.",
-  "安装更新失败，请重试。": "A frissítés telepítése sikertelen. Próbálja újra."
+  "安装更新失败，请重试。": "A frissítés telepítése sikertelen. Próbálja újra.",
+  "查看更新说明": "Kiadási megjegyzések megtekintése"
 }

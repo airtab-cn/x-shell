@@ -329,5 +329,6 @@
   "继续": "Continue",
   "检查更新失败，请稍后重试。": "Couldn’t check for updates. Try again later.",
   "重启失败，请重新打开应用。": "Couldn’t restart. Reopen the app.",
-  "安装更新失败，请重试。": "Couldn’t install the update. Try again."
+  "安装更新失败，请重试。": "Couldn’t install the update. Try again.",
+  "查看更新说明": "View release notes"
 }

@@ -1,7 +1,7 @@
 import { languageNames, useTranslation } from './i18n';
 import { useEffect, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { ArrowDownToLine, ArrowLeftRight, ImagePlus, Keyboard, Palette, Plus, ShieldCheck, Sparkles, Terminal, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeftRight, ExternalLink, ImagePlus, Keyboard, Palette, Plus, ShieldCheck, Sparkles, Terminal, Trash2 } from 'lucide-react';
 import { version } from '../../package.json';
 import { api, errorText } from './api';
 import { Modal } from './forms';
@@ -139,6 +139,7 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
 function UpdateSettings({ updater, hasOpenTabs }: { updater: ReturnType<typeof useUpdater>; hasOpenTabs: boolean }) {
   const t = useTranslation();
   const [confirm, setConfirm] = useState(false);
+  const [notesError, setNotesError] = useState('');
   const { status, percent, error } = updater;
   const working = status === 'checking' || status === 'downloading' || status === 'installing';
   return <>
@@ -154,6 +155,12 @@ function UpdateSettings({ updater, hasOpenTabs }: { updater: ReturnType<typeof u
           else void updater.install();
         }}>{status === 'installed' ? t('重新启动') : t('下载并安装')}</button>
       </div>}
+      <div className="settings-row">
+        <button className="button subtle compact" onClick={() => {
+          setNotesError('');
+          void api.openGitHub('latestRelease').catch(failure => setNotesError(errorText(failure)));
+        }}><ExternalLink size={14} />{t('查看更新说明')}</button>
+      </div>
     </div>
     {status === 'checking' && <p className="muted" role="status">{t('正在检查更新…')}</p>}
     {status === 'current' && <p className="muted" role="status">{t('已是最新版本。')}</p>}
@@ -162,6 +169,7 @@ function UpdateSettings({ updater, hasOpenTabs }: { updater: ReturnType<typeof u
     </div>}
     {status === 'installing' && <p className="muted" role="status">{t('正在安装更新…')}</p>}
     {error && <p className="form-error" role="alert">{t(error)}</p>}
+    {notesError && <p className="form-error" role="alert">{t(notesError)}</p>}
     {confirm && <div className="settings-group">
       <p className="muted">{t('安装后应用会重启，所有打开的会话都会断开。')}</p>
       <div className="settings-row">
