@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Azione del pulsante Chiudi",
+  "最小化窗口": "Riduci a icona",
+  "退出应用": "Esci dall’app",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Ci sono ancora sessioni attive. Uscendo, verranno disconnesse.",
   "0% 完整显示图片": "0% mostra l'immagine completa",
   "SSH 认证": "SSH autenticazione",
   "VNC 主机验证超时": "VNC verifica host temporanea",

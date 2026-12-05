@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.4/x-shell_1.0.4_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.4/x-shell_1.0.4_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.5/x-shell_1.0.5_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.5/x-shell_1.0.5_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.4/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.5/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -40,6 +40,8 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 | 终端设置 | 可调整字体、光标、输入与输出颜色、回看行数和快捷键。可自定义不区分大小写的关键词高亮，默认规则包含 `success`、`error` 和 `warning`。 |
 
 macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘⇧T**，Windows 按 **Ctrl+Shift+T** 打开本地终端。
+
+主窗口的叉默认最小化窗口，会话继续运行。可以在「设置 → 外观 → 关闭按钮行为」选择「退出应用」。有已连接或正在连接的会话时，确认后才会退出。
 
 在终端中双击文字可按标点和符号选择词段。例如双击 `level=ERROR,host=api` 里的 `ERROR`，只会选中 `ERROR`。
 
@@ -106,7 +108,7 @@ flowchart TD
 
 ## 应用内更新
 
-v1.0.4 修复了 macOS 上部分输入法导致终端重复字符或漏字的问题，新增鼠标复制和粘贴选项，并统一了删除、关闭会话确认弹窗的按钮大小。[v1.0.4 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.4)
+v1.0.5 新增主窗口关闭按钮行为设置，退出时如果有活动会话，需要先确认。[v1.0.5 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.5)
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标，也可以在「设置 → 软件更新」手动检查。点击「下载并安装」后可查看进度，应用会在安装前校验下载包的发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 

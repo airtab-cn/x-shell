@@ -205,6 +205,10 @@ impl Sessions {
         }
     }
 
+    pub fn has_active(&self) -> bool {
+        !self.0.lock().unwrap().is_empty()
+    }
+
     fn find(&self, id: &str) -> Option<Arc<Entry>> {
         self.0.lock().unwrap().get(id).cloned()
     }

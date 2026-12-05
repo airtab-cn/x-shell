@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Ação do botão Fechar",
+  "最小化窗口": "Minimizar janela",
+  "退出应用": "Sair do aplicativo",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Ainda há sessões ativas. Sair do aplicativo vai desconectá-las.",
   "0% 完整显示图片": "0% mostra a imagem completa",
   "SSH 认证": "Atualização SSH",
   "VNC 主机验证超时": "Verificação do VNC é adiada",

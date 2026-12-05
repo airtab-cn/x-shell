@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Tindakan tombol Tutup",
+  "最小化窗口": "Minimalkan jendela",
+  "退出应用": "Keluar dari aplikasi",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Masih ada sesi aktif. Keluar dari aplikasi akan memutus sesi tersebut.",
   "0% 完整显示图片": "0% menunjukkan gambar penuh",
   "SSH 认证": "SSH Authenticasi",
   "VNC 主机验证超时": "VNC Host verifikasi terbatas",

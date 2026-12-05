@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Sulkemispainikkeen toiminto",
+  "最小化窗口": "Pienennä ikkuna",
+  "退出应用": "Lopeta sovellus",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Istuntoja on edelleen aktiivisena. Sovelluksen lopettaminen katkaisee yhteydet.",
   "0% 完整显示图片": "0 % näyttää koko kuvan",
   "SSH 认证": "SSH-tunnistus",
   "VNC 主机验证超时": "VNC-tunnistus on ajallaan",
