@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "A bezárás gomb művelete",
+  "最小化窗口": "Ablak kis méretűre állítása",
+  "退出应用": "Kilépés az alkalmazásból",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Még vannak aktív munkamenetek. Kilépéskor megszakad a kapcsolatuk.",
   "0% 完整显示图片": "0% - mutatja a teljes képet",
   "SSH 认证": "SSH hitelesítés",
   "VNC 主机验证超时": "VNC host ellenőrzés időben",

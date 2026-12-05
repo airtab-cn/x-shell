@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Acțiunea butonului Închidere",
+  "最小化窗口": "Minimizează fereastra",
+  "退出应用": "Închide aplicația",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Mai sunt sesiuni active. Închiderea aplicației le va deconecta.",
   "0% 完整显示图片": "0% arată imaginea completă",
   "SSH 认证": "Autentificarea SSH",
   "VNC 主机验证超时": "Verificarea VNC a fost demarată",

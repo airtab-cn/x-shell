@@ -4,18 +4,24 @@ mod session_backup;
 mod session_log;
 mod storage;
 
-use rfd::{AsyncFileDialog, MessageDialog, MessageLevel};
+use rfd::{
+    AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialog, MessageDialogResult,
+    MessageLevel,
+};
 use serde::{Deserialize, Serialize};
 use session_log::LogWriter;
 use std::{
     fs::{File, OpenOptions},
     io::Cursor,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, MutexGuard,
+    },
 };
 use storage::{
     clean_secret, error, AuthMode, Background, ImportedSessions, Profile, ProfileDraft, Protocol,
-    QuickCommand, Result, Settings, Snapshot, Store,
+    QuickCommand, Result, Settings, Snapshot, Store, WindowCloseAction,
 };
 use tauri::{
     ipc::{Channel, InvokeBody, Request, Response},
@@ -37,6 +43,7 @@ struct Workspace {
     logs: Mutex<Option<LogWriter>>,
     default_log_directory: PathBuf,
     backup: Mutex<Option<(String, PathBuf)>>,
+    exit_confirmation: AtomicBool,
     _lock: File,
 }
 
@@ -712,8 +719,53 @@ fn open_workspace(path: &Path) -> Result<Workspace> {
         logs: Mutex::new(None),
         default_log_directory: path.join("logs"),
         backup: Mutex::new(None),
+        exit_confirmation: AtomicBool::new(false),
         _lock: lock,
     })
+}
+
+fn handle_window_close(window: WebviewWindow, workspace: &Workspace) {
+    if workspace.exit_confirmation.load(Ordering::Relaxed) {
+        return;
+    }
+    let action = workspace
+        .store()
+        .settings(None)
+        .map(|settings| settings.window_close_action)
+        .unwrap_or_default();
+    if action == WindowCloseAction::Minimize {
+        if let Err(failure) = window.minimize() {
+            eprintln!("x-shell: {failure}");
+        }
+    } else if !workspace.sessions.has_active() {
+        window.app_handle().exit(0);
+    } else if !workspace.exit_confirmation.swap(true, Ordering::Relaxed) {
+        tauri::async_runtime::spawn(async move {
+            let quit = dialog_text(&window, "退出应用");
+            let answer = AsyncMessageDialog::new()
+                .set_parent(&window)
+                .set_level(MessageLevel::Warning)
+                .set_title(&quit)
+                .set_description(dialog_text(
+                    &window,
+                    "当前仍有活动会话。退出应用将断开这些会话。",
+                ))
+                .set_buttons(MessageButtons::OkCancelCustom(
+                    quit.clone(),
+                    dialog_text(&window, "取消"),
+                ))
+                .show()
+                .await;
+            if answer == MessageDialogResult::Ok || answer == MessageDialogResult::Custom(quit) {
+                window.app_handle().exit(0);
+            } else {
+                window
+                    .state::<Workspace>()
+                    .exit_confirmation
+                    .store(false, Ordering::Relaxed);
+            }
+        });
+    }
 }
 
 fn main() {
@@ -782,22 +834,27 @@ fn main() {
         ])
         .build(tauri::generate_context!());
     match app {
-        Ok(app) => app.run(|handle, event| {
-            if matches!(
-                event,
-                tauri::RunEvent::Exit
-                    | tauri::RunEvent::WindowEvent {
-                        event: tauri::WindowEvent::CloseRequested { .. },
-                        ..
-                    }
-            ) {
-                if let Some(workspace) = handle.try_state::<Workspace>() {
-                    workspace.sessions.close_all();
-                    if matches!(event, tauri::RunEvent::Exit) {
-                        workspace.logs.lock().unwrap().take();
-                    }
+        Ok(app) => app.run(|handle, event| match event {
+            tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::CloseRequested { api, .. },
+                ..
+            } if label == "main" => {
+                if let (Some(window), Some(workspace)) = (
+                    handle.get_webview_window("main"),
+                    handle.try_state::<Workspace>(),
+                ) {
+                    api.prevent_close();
+                    handle_window_close(window, &workspace);
                 }
             }
+            tauri::RunEvent::Exit => {
+                if let Some(workspace) = handle.try_state::<Workspace>() {
+                    workspace.sessions.close_all();
+                    workspace.logs.lock().unwrap().take();
+                }
+            }
+            _ => {}
         }),
         Err(failure) => {
             eprintln!("x-shell: {failure}");

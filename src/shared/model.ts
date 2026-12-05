@@ -40,6 +40,7 @@ export interface QuickCommand {
 
 export interface Settings {
   language: Language;
+  windowCloseAction: 'minimize' | 'quit';
   theme: 'dark' | 'light' | 'system';
   accentColor: string;
   font: string;
@@ -65,6 +66,7 @@ export interface HighlightRule {
 
 export const defaults: Settings = {
   language: 'zh-Hans',
+  windowCloseAction: 'minimize',
   theme: 'dark',
   accentColor: '#ff2534',
   font: 'Menlo, Consolas, monospace',

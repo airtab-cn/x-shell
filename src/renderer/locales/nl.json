@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Actie van de sluitknop",
+  "最小化窗口": "Venster minimaliseren",
+  "退出应用": "App afsluiten",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Er zijn nog actieve sessies. Als je afsluit, worden deze verbroken.",
   "0% 完整显示图片": "0% geeft de volledige afbeelding",
   "SSH 认证": "SSH authenticatie",
   "VNC 主机验证超时": "VNC host verifieertijd uitgesteld",

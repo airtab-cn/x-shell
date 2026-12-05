@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Thao tác của nút Đóng",
+  "最小化窗口": "Thu nhỏ cửa sổ",
+  "退出应用": "Thoát ứng dụng",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Vẫn còn phiên đang hoạt động. Thoát ứng dụng sẽ ngắt kết nối các phiên này.",
   "0% 完整显示图片": "0% hiển thị hình ảnh đầy đủ",
   "SSH 认证": "SSH xác thực",
   "VNC 主机验证超时": "VNC Host xác minh tạm thời",

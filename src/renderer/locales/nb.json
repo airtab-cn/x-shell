@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Lukkeknappens handling",
+  "最小化窗口": "Minimer vinduet",
+  "退出应用": "Avslutt appen",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Det er fortsatt aktive økter. De kobles fra når du avslutter.",
   "0% 完整显示图片": "0% viser fullstendig bilde",
   "SSH 认证": "SSH autentisering",
   "VNC 主机验证超时": "VNC-host verifisering av tid",

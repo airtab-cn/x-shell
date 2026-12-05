@@ -91,6 +91,9 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
             update({ theme, [background ? 'windowTransparency' : 'backgroundShade']: theme === 'light' ? 100 : 0 });
           }} />
         <AccentSetting color={settings.accentColor} update={update} />
+        <SettingsSelect label={t("关闭按钮行为")} value={settings.windowCloseAction}
+          options={[{ value: 'minimize', label: t("最小化窗口") }, { value: 'quit', label: t("退出应用") }]}
+          onChange={windowCloseAction => update({ windowCloseAction })} />
         </div>
         <h3>{t("窗口背景")}</h3>
         <BackgroundSetting {...{ background, settings, update, change }} />

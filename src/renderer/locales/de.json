@@ -1,4 +1,8 @@
 {
+  "关闭按钮行为": "Aktion der Schließen-Schaltfläche",
+  "最小化窗口": "Fenster minimieren",
+  "退出应用": "App beenden",
+  "当前仍有活动会话。退出应用将断开这些会话。": "Es sind noch Sitzungen aktiv. Beim Beenden werden sie getrennt.",
   "0% 完整显示图片": "0% zeigt die vollständige Bild",
   "SSH 认证": "SSH-Authentifizierung",
   "VNC 主机验证超时": "VNC Host Verifikation ausgeschlossen",

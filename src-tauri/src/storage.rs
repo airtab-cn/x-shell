@@ -172,10 +172,19 @@ fn parse_highlights(value: &Value) -> Option<Vec<HighlightRule>> {
     Some(highlights)
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowCloseAction {
+    #[default]
+    Minimize,
+    Quit,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub log_directory: Option<PathBuf>,
+    pub window_close_action: WindowCloseAction,
     language: String,
     theme: String,
     accent_color: String,
@@ -199,6 +208,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             log_directory: None,
+            window_close_action: WindowCloseAction::default(),
             language: "zh-Hans".into(),
             theme: "dark".into(),
             accent_color: "#ff2534".into(),
@@ -245,6 +255,9 @@ impl Settings {
     }
 
     fn patch(&mut self, patch: Value) {
+        if let Ok(action) = WindowCloseAction::deserialize(&patch["windowCloseAction"]) {
+            self.window_close_action = action;
+        }
         if let Some(value) = patch.get("logDirectory") {
             if value.is_null() {
                 self.log_directory = None;
@@ -1296,6 +1309,19 @@ mod tests {
         assert_eq!(settings.shortcuts["newConnection"], "Alt+Shift+KeyN");
         settings.patch(serde_json::json!({"accentColor":"#ff2534"}));
         assert_eq!(settings.accent_color, Settings::default().accent_color);
+    }
+
+    #[test]
+    fn window_close_action_defaults_to_minimize_and_persists_valid_changes() {
+        let mut settings: Settings = decode("{}").unwrap();
+        assert_eq!(settings.window_close_action, WindowCloseAction::Minimize);
+        settings.patch(serde_json::json!({"windowCloseAction": "quit"}));
+        let mut settings: Settings = decode(&encode(&settings).unwrap()).unwrap();
+        assert_eq!(settings.window_close_action, WindowCloseAction::Quit);
+        settings.patch(serde_json::json!({"windowCloseAction": "invalid"}));
+        assert_eq!(settings.window_close_action, WindowCloseAction::Quit);
+        settings.patch(serde_json::json!({"windowCloseAction": "minimize"}));
+        assert_eq!(settings.window_close_action, WindowCloseAction::Minimize);
     }
 
     #[test]
