@@ -9,13 +9,13 @@ export function useUpdater(loaded: boolean) {
   const busy = useRef(false);
 
   async function check(report: boolean) {
-    if (busy.current) return;
+    if (busy.current || status === 'installed') return;
     busy.current = true;
     setError('');
     setStatus('checking');
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
-      const result = await check({ timeout: 10_000 });
+      const result = await check({ timeout: 10_000, headers: { 'Cache-Control': 'no-cache' } });
       setUpdate(result ?? undefined);
       setStatus(result || !report ? 'idle' : 'current');
     } catch {
@@ -29,6 +29,10 @@ export function useUpdater(loaded: boolean) {
   useEffect(() => {
     if (loaded) void check(false);
   }, [loaded]);
+
+  useEffect(() => () => {
+    if (update) void update.close().catch(console.error);
+  }, [update]);
 
   async function install() {
     if (!update || busy.current) return;

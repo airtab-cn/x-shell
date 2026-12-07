@@ -18,10 +18,10 @@ Screenshots from x-shell on macOS with sample sessions. Select either image belo
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.8/x-shell_1.0.8_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.8/x-shell_1.0.8_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.8/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -49,7 +49,7 @@ Under **Settings → Terminal → Mouse**, you can enable copying the selection 
 
 ## SSH session logs
 
-Enable **Record session log** when creating or editing an SSH session. Logging is off by default. The selected session appends terminal input and output to `session-name-YYYY-MM-DD.txt` using the computer’s local date. Each line starts with a timestamp and an `IN` or `OUT` marker.
+Enable **Record session log** when creating or editing an SSH session. Logging is off by default. Each new terminal opened from a logging-enabled profile creates a separate `session-name-YYYY-MM-DD_HH-mm-ss-SSS.txt` file using its local start time. If two files would have the same name, x-shell adds a numeric suffix. The terminal keeps writing to that file after midnight and during automatic reconnection in the same pane. Each line starts with a timestamp and an `IN` or `OUT` marker.
 
 Open **Settings → Terminal → Session logs** to choose a directory or reset it to the `logs` subdirectory of the application’s data directory. Changes to the session’s logging option or directory take effect on the next connection. Logs are plain text and can include sensitive text typed into or printed by the remote shell. Login credentials entered in the connection dialog are handled separately.
 
@@ -108,9 +108,9 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 
 ## In-app updates
 
-Version 1.0.7 adds automatic SSH reconnection after network interruptions and improves input echo colors for typing, paste, and quick commands. [v1.0.7 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.7)
+Version 1.0.8 adds a separate timestamped log for each SSH terminal and lets you refresh the available update before installing it. [v1.0.8 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.8)
 
-x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. You can also open **Settings → Software update** to check manually. **Download and install** displays progress and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
+x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. In **Settings → Software update**, use **Check for updates** again at any time before installation to refresh the available version. **Download and install** upgrades directly to the version shown, displays progress, and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 
 Use **View release notes** on the same page to open the [latest release notes](https://github.com/airtab-cn/x-shell/releases/latest) in your browser. Version 1.0.2 adds this shortcut and fixes terminal last-line clipping and double-click selection around punctuation.
 
