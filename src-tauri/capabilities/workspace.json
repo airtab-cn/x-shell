@@ -7,6 +7,7 @@
     "core:window:allow-internal-toggle-maximize",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "core:resources:allow-close",
     "updater:allow-check",
     "updater:allow-download-and-install",
     "process:allow-restart"

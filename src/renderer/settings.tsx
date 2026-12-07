@@ -189,7 +189,8 @@ function UpdateSettings({ updater, hasOpenTabs }: { updater: ReturnType<typeof u
     <div className="settings-group">
       <div className="settings-row">
         <span><strong>{t('当前版本')}</strong><small>V{version}</small></span>
-        {!updater.version && <button className="button compact" disabled={working} onClick={() => void updater.check(true)}>{t('检查更新')}</button>}
+        <button className="button compact" disabled={working || confirm || status === 'installed'}
+          onClick={() => void updater.check(true)}>{t('检查更新')}</button>
       </div>
       {updater.version && <div className="settings-row">
         <span><strong>{t('有新版本可用')}</strong><small>V{updater.version}</small></span>

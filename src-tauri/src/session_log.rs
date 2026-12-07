@@ -1,4 +1,4 @@
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Local};
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
@@ -16,6 +16,7 @@ use x_shell_connection::{Event, Events};
 const MAX_LINE: usize = 64 * 1024;
 
 enum Message {
+    Start(Arc<Recorder>, DateTime<Local>),
     Data(Arc<Recorder>, bool, SystemTime, Vec<u8>),
     Finish(String),
     Stop,
@@ -45,14 +46,22 @@ impl LogWriter {
         directory: PathBuf,
         events: Events,
     ) -> Arc<Recorder> {
-        Arc::new(Recorder {
+        let recorder = Arc::new(Recorder {
             id,
             name: safe_name(name),
             directory,
             events,
             sender: self.sender.clone(),
             failed: AtomicBool::new(false),
-        })
+        });
+        if self
+            .sender
+            .try_send(Message::Start(recorder.clone(), Local::now()))
+            .is_err()
+        {
+            recorder.fail("无法启动会话日志记录");
+        }
+        recorder
     }
 
     pub fn shutdown(&mut self) {
@@ -126,19 +135,23 @@ fn write_logs(receiver: mpsc::Receiver<Message>) {
             receiver.recv_timeout(Duration::from_secs(1))
         };
         match message {
+            Ok(Message::Start(log, started)) => {
+                match Transcript::open(&log.directory, &log.name, started) {
+                    Ok(transcript) => {
+                        sessions.insert(log.id.clone(), (Arc::downgrade(&log), transcript));
+                    }
+                    Err(_) => log.fail("无法写入会话日志，已停止记录"),
+                }
+            }
             Ok(Message::Data(log, input, stamp, bytes)) => {
                 if log.failed.load(Ordering::Relaxed) {
                     continue;
                 }
-                let (_, transcript) = sessions.entry(log.id.clone()).or_insert_with(|| {
-                    (
-                        Arc::downgrade(&log),
-                        Transcript::new(log.directory.clone(), log.name.clone()),
-                    )
-                });
-                if transcript.write(input, stamp.into(), &bytes).is_err() {
-                    log.fail("无法写入会话日志，已停止记录");
-                    sessions.remove(&log.id);
+                if let Some((_, transcript)) = sessions.get_mut(&log.id) {
+                    if transcript.write(input, stamp.into(), &bytes).is_err() {
+                        log.fail("无法写入会话日志，已停止记录");
+                        sessions.remove(&log.id);
+                    }
                 }
             }
             Ok(Message::Finish(id)) => {
@@ -247,58 +260,54 @@ impl Line {
 }
 
 struct Transcript {
-    directory: PathBuf,
-    name: String,
-    file: Option<(NaiveDate, BufWriter<File>)>,
+    file: BufWriter<File>,
     input: Line,
     output: Line,
 }
 
 impl Transcript {
-    fn new(directory: PathBuf, name: String) -> Self {
-        Self {
-            directory,
-            name,
-            file: None,
+    fn open(directory: &Path, name: &str, started: DateTime<Local>) -> io::Result<Self> {
+        fs::create_dir_all(directory)?;
+        let base = format!("{name}-{}", started.format("%Y-%m-%d_%H-%M-%S-%3f"));
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut path = directory.join(format!("{base}.txt"));
+        let mut suffix = 2;
+        let file = loop {
+            match options.open(&path) {
+                Ok(file) => break file,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                    path.set_file_name(format!("{base}-{suffix}.txt"));
+                    suffix += 1;
+                }
+                Err(error) => return Err(error),
+            }
+        };
+        Ok(Self {
+            file: BufWriter::new(file),
             input: Line::default(),
             output: Line::default(),
-        }
+        })
     }
 
     fn append(
-        directory: &Path,
-        name: &str,
-        file: &mut Option<(NaiveDate, BufWriter<File>)>,
+        file: &mut BufWriter<File>,
         line: &mut Line,
         direction: &str,
         stamp: DateTime<Local>,
     ) -> io::Result<()> {
         let stamp = line.stamp.take().unwrap_or(stamp);
-        let day = stamp.date_naive();
-        if file.as_ref().is_none_or(|(open, _)| *open != day) {
-            if let Some((_, open)) = file {
-                open.flush()?;
-            }
-            fs::create_dir_all(directory)?;
-            let path = directory.join(format!("{name}-{day}.txt"));
-            if fs::symlink_metadata(&path).is_ok_and(|meta| !meta.is_file()) {
-                return Err(io::Error::other("Log path is not a regular file"));
-            }
-            let mut options = OpenOptions::new();
-            options.create(true).append(true);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::OpenOptionsExt;
-                options.mode(0o600);
-            }
-            *file = Some((day, BufWriter::new(options.open(path)?)));
-        }
         let text = String::from_utf8_lossy(&line.bytes);
         let record = format!(
             "[{}] [{direction}] {text}\n",
             stamp.format("%Y-%m-%d %H:%M:%S")
         );
-        file.as_mut().unwrap().1.write_all(record.as_bytes())?;
+        file.write_all(record.as_bytes())?;
         line.bytes.clear();
         Ok(())
     }
@@ -309,19 +318,6 @@ impl Transcript {
         } else {
             (&mut self.output, "OUT")
         };
-        if line
-            .stamp
-            .is_some_and(|start| start.date_naive() != stamp.date_naive())
-        {
-            Self::append(
-                &self.directory,
-                &self.name,
-                &mut self.file,
-                line,
-                direction,
-                stamp,
-            )?;
-        }
         for &byte in bytes {
             let complete = line.accept(byte, input);
             if !line.bytes.is_empty() && line.stamp.is_none() {
@@ -329,20 +325,10 @@ impl Transcript {
             }
             // Finish oversized lines on a UTF-8 code point boundary.
             if complete || (line.bytes.len() >= MAX_LINE && bytes_utf8_end(&line.bytes)) {
-                Self::append(
-                    &self.directory,
-                    &self.name,
-                    &mut self.file,
-                    line,
-                    direction,
-                    stamp,
-                )?;
+                Self::append(&mut self.file, line, direction, stamp)?;
             }
         }
-        if let Some((_, file)) = &mut self.file {
-            file.flush()?;
-        }
-        Ok(())
+        self.file.flush()
     }
 
     fn finish(&mut self) -> io::Result<()> {
@@ -350,20 +336,10 @@ impl Transcript {
         lines.sort_by_key(|(line, _)| line.stamp);
         for (line, direction) in lines {
             if let Some(stamp) = line.stamp.filter(|_| !line.bytes.is_empty()) {
-                Self::append(
-                    &self.directory,
-                    &self.name,
-                    &mut self.file,
-                    line,
-                    direction,
-                    stamp,
-                )?;
+                Self::append(&mut self.file, line, direction, stamp)?;
             }
         }
-        if let Some((_, file)) = &mut self.file {
-            file.flush()?;
-        }
-        Ok(())
+        self.file.flush()
     }
 }
 
@@ -389,29 +365,57 @@ mod tests {
     }
 
     #[test]
-    fn appends_to_same_session_day_and_rotates_at_local_midnight() {
+    fn separates_same_name_logs_and_keeps_each_session_across_midnight() {
         let directory = std::env::temp_dir().join(format!("x-shell-log-{}", uuid::Uuid::new_v4()));
         let name = safe_name("应用/API");
         let before = local_stamp(3, 23, 59);
         let after = local_stamp(4, 0, 0);
-        let mut log = Transcript::new(directory.clone(), name.clone());
+        let mut log = Transcript::open(&directory, &name, before).unwrap();
+        let mut second = Transcript::open(&directory, &name, before).unwrap();
         log.write(false, before, b"\x1b[31mred\x1b[0m\r").unwrap();
         log.write(false, before, "\n中".as_bytes()).unwrap();
         log.write(false, before, "文".as_bytes()).unwrap();
         log.write(true, before, "printf 文".as_bytes()).unwrap();
         log.write(true, before, "\u{7f}ok\r".as_bytes()).unwrap();
-        log.write(false, after, b"new day\n").unwrap();
+        log.write(false, after, "继续\nnew day\n".as_bytes())
+            .unwrap();
         log.finish().unwrap();
         drop(log);
 
-        let mut reopened = Transcript::new(directory.clone(), name);
-        reopened.write(true, after, b"again\r").unwrap();
-        reopened.write(false, after, b"prompt").unwrap();
-        reopened.finish().unwrap();
-        assert_eq!(fs::read_to_string(directory.join("应用_API-2026-12-03.txt")).unwrap(),
-            "[2026-12-03 23:59:00] [OUT] red\n[2026-12-03 23:59:00] [IN] printf ok\n[2026-12-03 23:59:00] [OUT] 中文\n");
-        assert_eq!(fs::read_to_string(directory.join("应用_API-2026-12-04.txt")).unwrap(),
-            "[2026-12-04 00:00:00] [OUT] new day\n[2026-12-04 00:00:00] [IN] again\n[2026-12-04 00:00:00] [OUT] prompt\n");
+        second.write(true, after, b"again\r").unwrap();
+        second.write(false, after, b"prompt").unwrap();
+        second.finish().unwrap();
+        drop(second);
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 2);
+        assert_eq!(fs::read_to_string(directory.join("应用_API-2026-12-03_23-59-00-000.txt")).unwrap(),
+            "[2026-12-03 23:59:00] [OUT] red\n[2026-12-03 23:59:00] [IN] printf ok\n[2026-12-03 23:59:00] [OUT] 中文继续\n[2026-12-04 00:00:00] [OUT] new day\n");
+        assert_eq!(
+            fs::read_to_string(directory.join("应用_API-2026-12-03_23-59-00-000-2.txt")).unwrap(),
+            "[2026-12-04 00:00:00] [IN] again\n[2026-12-04 00:00:00] [OUT] prompt\n"
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn creates_log_when_opening_a_session_without_terminal_output() {
+        let directory = std::env::temp_dir().join(format!("x-shell-log-{}", uuid::Uuid::new_v4()));
+        let mut writer = LogWriter::start().unwrap();
+        let recorder = writer.record(
+            "session".into(),
+            "server",
+            directory.clone(),
+            Arc::new(|_| false),
+        );
+        drop(recorder);
+        writer.shutdown();
+
+        let files: Vec<_> = fs::read_dir(&directory).unwrap().flatten().collect();
+        assert_eq!(files.len(), 1);
+        assert!(files[0]
+            .file_name()
+            .to_string_lossy()
+            .starts_with("server-"));
+        assert_eq!(files[0].metadata().unwrap().len(), 0);
         fs::remove_dir_all(directory).unwrap();
     }
 

@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.8/x-shell_1.0.8_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.8/x-shell_1.0.8_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.8/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -49,7 +49,7 @@ macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘
 
 ## SSH 会话日志
 
-新建或编辑 SSH 会话时，可勾选「记录会话日志」，默认关闭。启用后，终端输入和输出按本机日期追加到 `会话名称-YYYY-MM-DD.txt`，每天一个文件，每行以时间戳和 `IN` 或 `OUT` 开头。
+新建或编辑 SSH 会话时，可勾选「记录会话日志」，默认关闭。启用后，每次打开终端连接都会按本机开始时间创建独立文件，命名为 `会话名称-YYYY-MM-DD_HH-mm-ss-SSS.txt`。文件名相同时会自动加数字后缀。跨午夜或在同一窗格内自动重连时，输入和输出继续写入原文件。每行以时间戳和 `IN` 或 `OUT` 开头。
 
 在「设置 → 终端 → 会话日志」可以更改位置，默认使用应用数据目录下的 `logs`。会话的记录开关和保存目录从下次连接起生效。日志是纯文本，可能包含远程终端里的敏感输入或输出。连接窗口里的登录密码和私钥口令独立处理。
 
@@ -108,9 +108,9 @@ flowchart TD
 
 ## 应用内更新
 
-v1.0.7 新增 SSH 网络中断后自动重连，并改进键入、粘贴和快捷命令的输入回显颜色。[v1.0.7 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.7)
+v1.0.8 支持按 SSH 终端连接保存独立的时间戳日志，并可在下载前刷新可用版本。[v1.0.8 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.8)
 
-启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标，也可以在「设置 → 软件更新」手动检查。点击「下载并安装」后可查看进度，应用会在安装前校验下载包的发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
+启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标。在「设置 → 软件更新」中，发现新版本后仍可点击「检查更新」刷新可用版本。点击「下载并安装」会直接升级到页面显示的版本，下载时会显示进度，安装前会校验发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 
 在同一页面点击「查看更新说明」，可在浏览器中打开 [GitHub 最新发布说明](https://github.com/airtab-cn/x-shell/releases/latest)。v1.0.2 新增了这个入口，并修复了终端末行遮挡和双击选词跨过标点的问题。
 
