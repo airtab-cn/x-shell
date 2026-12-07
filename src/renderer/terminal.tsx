@@ -47,7 +47,6 @@ interface Props {
   settings: Settings;
   commands: QuickCommand[];
   surfaces: MutableRefObject<Map<string, Surface>>;
-  onFocus(): void;
   onInput(data: string, user: boolean): void;
   onPaste(text: string): void;
   onClipboardError(error: unknown): void;
@@ -282,7 +281,7 @@ export function TerminalPane(props: Props) {
     else searchRef.current.findNext(text, options);
   };
 
-  return <article className={`pane ${focused ? 'focused' : ''}`} onFocus={props.onFocus}>
+  return <article className={`pane ${focused ? 'focused' : ''}`}>
     <header className="pane-head">
       <div className="pane-identity"><strong>{paneName(pane, t)}</strong>
         {pane.connection.kind === 'ssh' && <small>{pane.connection.profile.user}@{pane.connection.profile.host}</small>}

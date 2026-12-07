@@ -1,4 +1,7 @@
 {
+  "每行会话数": "Sitzungen pro Zeile",
+  "每列会话数": "Sitzungen pro Spalte",
+  "退出分屏": "Geteilte Ansicht beenden",
   "关闭按钮行为": "Aktion der Schließen-Schaltfläche",
   "最小化窗口": "Fenster minimieren",
   "退出应用": "App beenden",

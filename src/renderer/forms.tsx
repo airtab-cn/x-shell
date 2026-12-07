@@ -232,6 +232,7 @@ export function ConnectionForm({ profile, profiles, groups, group = '', selected
 
   const title = picker ? t('已保存的会话')
     : locked ? t('保存 SSH 会话') : profile ? t('编辑会话') : t('新建连接');
+  const requiredMark = <span className="required-mark" aria-hidden="true">*</span>;
   const passwordField = <label>{key ? t('私钥口令') : t('密码')}
     <input type="password" autoComplete="off" maxLength={4096} value={existing ? savedSecret : draft.secret}
       placeholder={(existing ?? profile)?.hasSecret ? t('留空使用已保存的凭据') : t('可在连接时填写')}
@@ -270,7 +271,7 @@ export function ConnectionForm({ profile, profiles, groups, group = '', selected
         </div>
         {!existing && <GroupTags groups={groups} selected={directories} change={setDirectories} />}
         <div className="host-grid">
-          <label>{t('主机')}<input data-autofocus={profile ? undefined : true} required autoComplete="off" className="mono" maxLength={253}
+          <label><span>{t('主机')}{!readOnly && requiredMark}</span><input data-autofocus={profile ? undefined : true} required autoComplete="off" className="mono" maxLength={253}
             readOnly={readOnly} value={connection.host} placeholder="example.com" onChange={event => change('host', event.target.value)}
             onPaste={event => {
               if (vnc || readOnly) return;
@@ -279,11 +280,11 @@ export function ConnectionForm({ profile, profiles, groups, group = '', selected
               event.preventDefault();
               setDrafts(current => ({ ...current, ssh: { ...current.ssh, user: address[1], host: address[2], port: Number(address[3] || 22) } }));
             }} /></label>
-          <label>{t('端口')}<input required type="number" min={1} max={65535} readOnly={readOnly}
+          <label><span>{t('端口')}{!readOnly && requiredMark}</span><input required type="number" min={1} max={65535} readOnly={readOnly}
             value={connection.port || ''} onChange={event => change('port', Number(event.target.value))} /></label>
         </div>
         <div className="connect-details">
-          <label>{t('用户名')}<input required={!vnc} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={100} readOnly={readOnly}
+          <label><span>{t('用户名')}{!vnc && !readOnly && requiredMark}</span><input required={!vnc} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={100} readOnly={readOnly}
             value={connection.user} onChange={event => change('user', event.target.value)} /></label>
           {vnc || existing ? passwordField : <div className="field">
             <span>{t('认证方式')}</span>
@@ -299,7 +300,7 @@ export function ConnectionForm({ profile, profiles, groups, group = '', selected
         </div>
         {!vnc && (!existing || key) && <div className="connect-details">
           {key && <div className="field">
-            <label htmlFor="connection-key-path">{t('私钥文件')}</label>
+            <label htmlFor="connection-key-path"><span>{t('私钥文件')}{!readOnly && requiredMark}</span></label>
             <div className="field-action">
               <input id="connection-key-path" value={connection.keyPath} readOnly={readOnly} required onChange={event => change('keyPath', event.target.value)} />
               {!readOnly && <button type="button" className="button" onClick={() => {

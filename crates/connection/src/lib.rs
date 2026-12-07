@@ -227,7 +227,7 @@ impl Sessions {
     }
 
     pub fn input_with_source(&self, inputs: Vec<(String, String, bool)>) -> Result<()> {
-        if inputs.len() > 2 || inputs.iter().any(|(_, data, _)| data.len() > 1024 * 1024) {
+        if inputs.iter().any(|(_, data, _)| data.len() > 1024 * 1024) {
             return Err("终端输入过长或同步目标过多".into());
         }
         let mut queued = Vec::with_capacity(inputs.len());

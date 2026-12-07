@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.5/x-shell_1.0.5_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.5/x-shell_1.0.5_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/x-shell_1.0.6_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/x-shell_1.0.6_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.5/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -32,8 +32,8 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 | 会话分组 | 输入内容搜索分组，并以标签形式选择多个分组。找不到时按回车暂存新分组，保存会话后自动创建和归类。未选分组时，会话显示在根目录。 |
 | SSH 和 SFTP | SSH 支持密码和私钥认证。首次连接时可核对服务器指纹。SFTP 可以在独立标签打开，也可从 SSH 窗格打开文件面板，浏览远程目录、上传和下载文件、查看进度及取消传输。 |
 | VNC | 在独立标签中打开远程桌面，默认端口为 5900，所需凭据由服务器的认证方式决定。服务器使用明文 VNC 时，建议从可信网络或 VPN 连接。 |
-| 终端分屏 | 在一个标签内左右或上下排列两个本地 Shell 或 SSH 窗格。分隔线可拖动，每个窗格保留自己的连接状态和终端历史。 |
-| 同步输入 | 开启当前分屏标签的同步开关，两边已连接的 Shell 会收到相同的键盘输入和粘贴内容。同步默认关闭，每个标签独立设置。 |
+| 终端分屏 | 把已打开的会话排列在一起，已断开的会话也会显示。左右分屏每行最多 4 个，上下分屏每列最多 4 个。应用记住上次的布局和两个方向各自的数量。只有两个窗格时仍可拖动分隔线调整比例。 |
+| 同步输入 | 在分屏视图开启同步后，同一视图中已连接的本地终端和 SSH 会话会收到相同的键盘输入和粘贴内容。同步默认关闭。 |
 | 快捷命令 | 每个 Shell 窗格底部以闪电图标开头，后面显示命令别名。已保存的 SSH 会话各自关联一组命令。点击别名把实际命令填入终端，按回车执行。右键可编辑或删除。以 `rm` 开头的快捷命令默认需要二次确认，可在「设置 → 终端」修改。 |
 | 标签操作 | 右键标签可复制会话，或按实际情况关闭当前、左侧、右侧或全部会话。删除会话或分组、关闭连接前会要求确认。 |
 | 外观与语言 | 支持深色、浅色、跟随系统、自定义主题色和背景图片。选中图片时，滑块调节窗口背景透明度。无图片时，滑块让背景从黑色过渡到白色。界面支持 32 种语言，服务器输出和手动输入的命令保留原文。 |
@@ -104,11 +104,11 @@ flowchart TD
 | 16 个单终端标签 | 16 | 230.0 | 320.5 |
 | 8 个双窗格标签 | 16 | 228.2 | 341.5 |
 
-统计范围包括 x-shell 主进程、本地 Shell 子进程，以及本次应用启动对应的 WebKit WebContent、GPU 和 Networking 进程。物理内存取自 `vmmap -summary`，RSS 取自 `ps`，多个进程共用的内存页可能在 RSS 中重复计入。当前一个标签最多显示两个终端，因此 4 和 16 个会话的分屏场景使用多个标签。表格统计范围是 macOS 上的本地终端，Windows、持续 SSH 输出、SFTP 和 VNC 工作负载需要分别测量。
+统计范围包括 x-shell 主进程、本地 Shell 子进程，以及本次应用启动对应的 WebKit WebContent、GPU 和 Networking 进程。物理内存取自 `vmmap -summary`，RSS 取自 `ps`，多个进程共用的内存页可能在 RSS 中重复计入。这些分屏数据记录于 v1.0.6 的多会话布局推出前，当时每个分屏标签显示两个终端。表格统计范围是 macOS 上的本地终端，Windows、持续 SSH 输出、SFTP 和 VNC 工作负载需要分别测量。
 
 ## 应用内更新
 
-v1.0.5 新增主窗口关闭按钮行为设置，退出时如果有活动会话，需要先确认。[v1.0.5 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.5)
+v1.0.6 支持将已打开的会话排列成分屏，提高了在线状态点的亮度，并用星号标出了连接表单的必填字段。[v1.0.6 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.6)
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标，也可以在「设置 → 软件更新」手动检查。点击「下载并安装」后可查看进度，应用会在安装前校验下载包的发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 

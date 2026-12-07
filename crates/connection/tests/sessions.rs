@@ -72,7 +72,7 @@ async fn seen(output: &mut mpsc::UnboundedReceiver<Vec<u8>>, expected: &str) {
 }
 
 #[tokio::test]
-async fn four_local_ptys_accept_independent_input() {
+async fn four_local_ptys_accept_independent_and_synchronized_input() {
     let sessions = Sessions::default();
     let mut panes: Vec<_> = (0..4)
         .map(|i| {
@@ -97,6 +97,22 @@ async fn four_local_ptys_accept_independent_input() {
             &format!("pty-result-{}", id.chars().last().unwrap()),
         )
         .await;
+    }
+    let command = if cfg!(windows) {
+        "Write-Output ('sync-' + 'result')\r"
+    } else {
+        "printf 'sync-%s\\n' 'result'\r"
+    };
+    sessions
+        .input(
+            panes
+                .iter()
+                .map(|(id, _, _)| (id.clone(), command.into()))
+                .collect(),
+        )
+        .unwrap();
+    for (id, _, output) in &mut panes {
+        seen(output, "sync-result").await;
         sessions.close(id);
     }
 }
