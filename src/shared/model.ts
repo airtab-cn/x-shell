@@ -119,15 +119,15 @@ export interface TrustedHost {
   algorithm: string;
 }
 
-export type SessionState = 'connecting' | 'ready' | 'closed' | 'error';
+export type SessionState = 'connecting' | 'ready' | 'reconnecting' | 'closed' | 'error';
 export type TrustDecision = 'once' | 'save' | 'reject';
-export type ShellInput = { id: string; data: string; user: boolean };
+export type ShellInput = { id: string; data: string; user: boolean; generation?: number };
 export interface RemoteItem { name: string; directory: boolean; size: number }
 export interface RemoteDirectory { path: string; items: RemoteItem[] }
 
 export type AppEvent =
   | { type: 'output'; id: string; data: Uint8Array }
-  | { type: 'state'; id: string; state: SessionState; message?: string }
+  | { type: 'state'; id: string; state: SessionState; message?: string; generation?: number }
   | { type: 'logError'; id: string; message: string }
   | { type: 'trust'; id: string; challenge: string; candidate: TrustedHost; previous?: TrustedHost }
   | { type: 'transfer'; id: string; name: string; sent: number; total: number; status: 'running' | 'done' | 'error' | 'cancelled'; message?: string };

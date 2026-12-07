@@ -177,7 +177,11 @@ export function TerminalPane(props: Props) {
     });
     const surface: Surface = {
       focus: () => term.focus(),
-      trackInput: colors.trackInput,
+      trackInput: (text, paste) => colors.trackInput(text, paste && term.modes.bracketedPasteMode),
+      resetAfterDisconnect: () => {
+        colors.discardEcho();
+        term.write('\x18\x1b[?1049l\x1b[!p\r\n');
+      },
       paste: text => {
         const value = text.replace(/\r?\n/g, '\r');
         return term.modes.bracketedPasteMode ? '\x1b[200~' + value.replace(/\x1b/g, '') + '\x1b[201~' : value;
@@ -287,7 +291,7 @@ export function TerminalPane(props: Props) {
         {pane.connection.kind === 'ssh' && <small>{pane.connection.profile.user}@{pane.connection.profile.host}</small>}
       </div>
       <span className={`status ${pane.state}`}><i />{
-        { connecting: t("连接中"), ready: t("已连接"), closed: t("已断开"), error: t("连接失败") }[pane.state]
+        { connecting: t("连接中"), ready: t("已连接"), reconnecting: t("正在重连"), closed: t("已断开"), error: t("连接失败") }[pane.state]
       }</span>
       <div className="pane-tools">
         {pane.connection.kind === 'ssh' && pane.connection.temporary &&
@@ -314,6 +318,9 @@ export function TerminalPane(props: Props) {
       {(pane.state === 'closed' || pane.state === 'error') && <aside className="reconnect">
         <div><strong>{t(pane.message ?? "连接已断开")}</strong><small>{t("重连会打开一个新的 Shell")}</small></div>
         <button className="button" onClick={props.onReconnect}><RotateCw size={14} />{t("重新连接")}</button>
+      </aside>}
+      {pane.state === 'reconnecting' && <aside className="reconnect" role="status">
+        <div><strong>{t("正在重连")}</strong><small>{t("重连会打开一个新的 Shell")}</small></div>
       </aside>}
     </div>
     <footer className="quick-strip">

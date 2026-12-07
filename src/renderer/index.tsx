@@ -26,7 +26,7 @@ const TerminalPane = lazy(() => import('./terminal').then(module => ({ default: 
 const VncPane = lazy(() => import('./vnc').then(module => ({ default: module.VncPane })));
 
 type SplitPreferences = Pick<Settings, 'splitDirection' | 'splitSideCount' | 'splitStackCount'>;
-type Confirmation = { from: string; ids: string[]; command: QuickCommand; names: string[] };
+type Confirmation = { from: string; targets: { run: string; generation?: number }[]; command: QuickCommand; names: string[] };
 function splitDimensions(total: number, { splitDirection, splitSideCount, splitStackCount }: SplitPreferences) {
   const limit = splitDirection === 'side' ? splitSideCount : splitStackCount;
   const across = Math.max(1, Math.min(total, limit));
@@ -131,8 +131,9 @@ function App() {
         setLogError(event.message);
       } else if (event.type === 'state') {
         if (tabsRef.current.some(pane => pane.run === event.id && pane.connection.kind === 'vnc')) return;
-        updateConnectionState(event.id, event.state, event.message);
-        if (event.state === 'closed' || event.state === 'error') {
+        updateConnectionState(event.id, event.state, event.message, event.generation);
+        if (event.state === 'reconnecting') surfaces.current.get(event.id)?.resetAfterDisconnect();
+        if (event.state === 'reconnecting' || event.state === 'closed' || event.state === 'error') {
           setTrust(list => list.filter(value => value.id !== event.id || value.previous));
           setFile(value => value === event.id ? undefined : value);
         }
@@ -161,8 +162,8 @@ function App() {
     return () => document.removeEventListener('keydown', keyboard, true);
   }, [loaded, dialog, trust.length, settings.shortcuts]);
 
-  function updateConnectionState(id: string, state: SessionState, message?: string) {
-    setTabs(current => current.map(pane => pane.run === id ? { ...pane, state, message } : pane));
+  function updateConnectionState(id: string, state: SessionState, message?: string, generation?: number) {
+    setTabs(current => current.map(pane => pane.run === id ? { ...pane, state, message, generation } : pane));
   }
 
   function addPane(connection: Connection) {
@@ -265,12 +266,12 @@ function App() {
     return tabsRef.current.filter(pane => pane.state === 'ready' && isTerminal(pane));
   }
 
-  function sendInput(pane: Pane, text: string, user: boolean, paste = false, track = user) {
+  function sendInput(pane: Pane, text: string, user: boolean, paste = false) {
     if (!text) return;
     const inputs = inputTargets(pane, user).map(target => {
       const surface = surfaces.current.get(target.run);
-      if (track) surface?.trackInput(text);
-      return { id: target.run, data: paste ? surface?.paste(text) ?? text : text, user };
+      if (user) surface?.trackInput(text, paste);
+      return { id: target.run, data: paste ? surface?.paste(text) ?? text : text, user, generation: target.generation };
     });
     if (inputs.length) void api.input(inputs).catch(report);
   }
@@ -279,9 +280,10 @@ function App() {
     const targets = inputTargets(pane, true);
     if (!targets.length) return;
     if (settings.confirmRm && isRm(command.command)) {
-      setDialog({ kind: 'rm', data: { from: pane.id, ids: targets.map(item => item.run), names: targets.map(item => paneName(item, t)), command } });
+      const identities = targets.map(({ run, generation }) => ({ run, generation }));
+      setDialog({ kind: 'rm', data: { from: pane.id, targets: identities, names: targets.map(item => paneName(item, t)), command } });
     } else {
-      sendInput(pane, command.command, true, true, false);
+      sendInput(pane, command.command, true, true);
       surfaces.current.get(pane.run)?.focus();
     }
   }
@@ -290,11 +292,12 @@ function App() {
     const from = tabsRef.current.find(pane => pane.id === value.from);
     const current = from ? inputTargets(from, true) : [];
     setDialog(undefined);
-    if (!from || current.length !== value.ids.length || current.some((pane, index) => pane.run !== value.ids[index])) {
+    if (!from || current.length !== value.targets.length || current.some((pane, index) =>
+      pane.run !== value.targets[index].run || pane.generation !== value.targets[index].generation)) {
       toast(t("目标会话已变化，请重新选择快捷命令"));
       return;
     }
-    sendInput(from, value.command.command, true, true, false);
+    sendInput(from, value.command.command, true, true);
     requestAnimationFrame(() => surfaces.current.get(from.run)?.focus());
   }
 
@@ -695,7 +698,7 @@ function App() {
       <div className="form-body">
         <strong>{dialog.data.command.alias}</strong>
         <code className="command-preview">{dialog.data.command.command}</code>
-        <div className="targets"><span>{t("目标会话")}</span>{dialog.data.names.map((name, index) => <code key={dialog.data.ids[index]}>{name}</code>)}</div>
+        <div className="targets"><span>{t("目标会话")}</span>{dialog.data.names.map((name, index) => <code key={dialog.data.targets[index].run}>{name}</code>)}</div>
       </div>
       <footer className="dialog-actions"><button data-autofocus className="button" onClick={() => setDialog(undefined)}>{t("取消")}</button>
         <button className="button warning" onClick={() => confirmRm(dialog.data)}>{t("确认填入")}</button></footer>
