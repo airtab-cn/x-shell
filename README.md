@@ -18,10 +18,10 @@ Screenshots from x-shell on macOS with sample sessions. Select either image belo
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/x-shell_1.0.6_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/x-shell_1.0.6_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -30,7 +30,7 @@ Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/downlo
 | Local terminal | Open the OS user’s default shell on macOS or PowerShell on Windows. Terminal tabs provide text search, clipboard actions, scrollback, and separate input and output colors. |
 | Saved sessions | Create SSH, SFTP, or VNC profiles with host, port, and authentication settings. Search the sidebar, collapse groups or the sidebar itself, and use a single click to select or a double click to connect. A profile can belong to multiple groups and can be opened in several independent tabs. |
 | Session groups | Search and select groups as tags. If the entered name is new, press Enter to add it to the form. Saving the profile creates the new groups and assigns the profile. With no group selected, the profile appears at the root. |
-| SSH and SFTP | Use passwords or private keys for SSH. Review the server fingerprint on first connection. Open SFTP in its own tab or from an SSH pane to browse remote directories, upload and download files, see progress, and cancel a transfer. |
+| SSH and SFTP | Use passwords or private keys for SSH. Review the server fingerprint on first connection. After a network interruption, SSH terminals retry the connection and open a new remote shell in the same pane. Open SFTP in its own tab or from an SSH pane to browse remote directories, upload and download files, see progress, and cancel a transfer. |
 | VNC | Connect to a remote desktop in its own tab. The default port is 5900 and the server determines the required credentials. For a server that does not encrypt VNC traffic, use a trusted network or a VPN. |
 | Split view | Arrange open sessions into a grid, including disconnected sessions. Choose up to four sessions per row in side-by-side view or per column in stacked view. The app remembers the last layout and the count for each direction. Two panes can still be resized by dragging the divider. |
 | Synchronized input | Turn on **Sync input** in split view to send keystrokes and pasted content to all connected local and SSH terminals in the view. Synchronization starts off. |
@@ -108,7 +108,7 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 
 ## In-app updates
 
-Version 1.0.6 introduces split view for open sessions, brighter connection indicators, and asterisks for required fields in the connection form. [v1.0.6 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.6)
+Version 1.0.7 adds automatic SSH reconnection after network interruptions and improves input echo colors for typing, paste, and quick commands. [v1.0.7 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.7)
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. You can also open **Settings → Software update** to check manually. **Download and install** displays progress and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 

@@ -7,13 +7,15 @@ export interface Pane {
   connection: Connection;
   state: SessionState;
   message?: string;
+  generation?: number;
 }
 
 export interface Surface {
   focus(): void;
-  trackInput(text: string): void;
+  trackInput(text: string, paste: boolean): void;
   paste(text: string): string;
   output(data: Uint8Array): void;
+  resetAfterDisconnect(): void;
 }
 
 export function paneName(pane: Pane, t: Translate): string {

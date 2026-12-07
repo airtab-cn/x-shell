@@ -18,7 +18,7 @@ export type RemotePaneProps = {
 export function RemotePane({ pane, onReconnect, onClose, children }:
   Omit<RemotePaneProps, 'onState'> & { children?: ReactNode }) {
   const t = useTranslation();
-  const status = { connecting: t("连接中"), ready: t("已连接"), closed: t("已断开"), error: t("连接失败") };
+  const status = { connecting: t("连接中"), ready: t("已连接"), reconnecting: t("正在重连"), closed: t("已断开"), error: t("连接失败") };
   const ended = pane.state === 'closed' || pane.state === 'error';
 
   return <article className="pane connection-pane">

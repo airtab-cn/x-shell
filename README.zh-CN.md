@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/x-shell_1.0.6_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/x-shell_1.0.6_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/x-shell_1.0.7_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.6/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.7/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -30,7 +30,7 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 | 本地终端 | macOS 使用用户默认 Shell，Windows 使用 PowerShell。终端支持查找、剪贴板操作、回看记录，以及独立设置输入和输出的颜色。 |
 | 会话管理 | 保存 SSH、SFTP 或 VNC 的主机、端口和认证设置。侧栏支持搜索、折叠分组和收起窄栏。单击选择，双击连接。同一会话能分配到多个分组，也能重复打开为独立标签。 |
 | 会话分组 | 输入内容搜索分组，并以标签形式选择多个分组。找不到时按回车暂存新分组，保存会话后自动创建和归类。未选分组时，会话显示在根目录。 |
-| SSH 和 SFTP | SSH 支持密码和私钥认证。首次连接时可核对服务器指纹。SFTP 可以在独立标签打开，也可从 SSH 窗格打开文件面板，浏览远程目录、上传和下载文件、查看进度及取消传输。 |
+| SSH 和 SFTP | SSH 支持密码和私钥认证。首次连接时可核对服务器指纹。网络中断后，SSH 终端会自动重试，并在原窗格打开新的远程 Shell。SFTP 可以在独立标签打开，也可从 SSH 窗格打开文件面板，浏览远程目录、上传和下载文件、查看进度及取消传输。 |
 | VNC | 在独立标签中打开远程桌面，默认端口为 5900，所需凭据由服务器的认证方式决定。服务器使用明文 VNC 时，建议从可信网络或 VPN 连接。 |
 | 终端分屏 | 把已打开的会话排列在一起，已断开的会话也会显示。左右分屏每行最多 4 个，上下分屏每列最多 4 个。应用记住上次的布局和两个方向各自的数量。只有两个窗格时仍可拖动分隔线调整比例。 |
 | 同步输入 | 在分屏视图开启同步后，同一视图中已连接的本地终端和 SSH 会话会收到相同的键盘输入和粘贴内容。同步默认关闭。 |
@@ -108,7 +108,7 @@ flowchart TD
 
 ## 应用内更新
 
-v1.0.6 支持将已打开的会话排列成分屏，提高了在线状态点的亮度，并用星号标出了连接表单的必填字段。[v1.0.6 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.6)
+v1.0.7 新增 SSH 网络中断后自动重连，并改进键入、粘贴和快捷命令的输入回显颜色。[v1.0.7 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.7)
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标，也可以在「设置 → 软件更新」手动检查。点击「下载并安装」后可查看进度，应用会在安装前校验下载包的发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 

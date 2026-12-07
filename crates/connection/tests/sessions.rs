@@ -43,6 +43,7 @@ async fn ready(events: &mut mpsc::UnboundedReceiver<Event>) {
             Event::State {
                 state: "error" | "closed",
                 message,
+                ..
             } => panic!("{message:?}"),
             _ => {}
         }
@@ -172,7 +173,13 @@ mod ssh {
         keys::{Algorithm, PrivateKey},
         server, Channel, ChannelId, Pty,
     };
-    use std::{collections::HashMap, path::PathBuf, process::Stdio};
+    use std::{
+        collections::HashMap,
+        net::Shutdown,
+        path::PathBuf,
+        process::Stdio,
+        sync::atomic::{AtomicBool, Ordering},
+    };
     use x_shell_connection::{Auth, HostKey, LocalTransfer, SshTarget};
 
     struct Server {
@@ -246,7 +253,9 @@ mod ssh {
             data: &[u8],
             session: &mut server::Session,
         ) -> Result<(), Self::Error> {
-            if self.channels.contains_key(&channel) {
+            if data == b"exit\r" {
+                session.close(channel)?;
+            } else if self.channels.contains_key(&channel) {
                 session.data(channel, data.to_vec())?;
             }
             Ok(())
@@ -281,6 +290,140 @@ mod ssh {
             });
             Ok(())
         }
+    }
+
+    #[tokio::test]
+    async fn ssh_reconnects_after_network_loss_without_replaying_input_or_reopening_an_exited_shell(
+    ) {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let key = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
+        let cfg = Arc::new(server::Config {
+            keys: vec![key],
+            ..Default::default()
+        });
+        let unavailable = Arc::new(AtomicBool::new(false));
+        let admission = unavailable.clone();
+        let (streams, mut sockets) = mpsc::unbounded_channel();
+        let (attempted, mut failed) = mpsc::unbounded_channel();
+        let server = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                if admission.load(Ordering::Relaxed) {
+                    let _ = attempted.send(());
+                    continue;
+                }
+                let stream = stream.into_std().unwrap();
+                let _ = streams.send(stream.try_clone().unwrap());
+                let stream = tokio::net::TcpStream::from_std(stream).unwrap();
+                let cfg = cfg.clone();
+                let handler = Server {
+                    remote: PathBuf::new(),
+                    files_only: false,
+                    channels: HashMap::new(),
+                };
+                tokio::spawn(async move {
+                    if let Ok(session) = server::run_stream(cfg, stream, handler).await {
+                        let _ = session.await;
+                    }
+                });
+            }
+        });
+        let sessions = Sessions::default();
+        let (mut events, mut output) = start(
+            &sessions,
+            "roaming",
+            Target::Ssh(SshTarget {
+                host: "127.0.0.1".into(),
+                port,
+                user: "local-test".into(),
+                auth: Auth::Password("example".into()),
+                keep_alive: true,
+                previous: None,
+            }),
+        );
+        assert!(matches!(
+            event(&mut events).await,
+            Event::State {
+                state: "connecting",
+                ..
+            }
+        ));
+        let Event::Trust { challenge, .. } = event(&mut events).await else {
+            panic!("expected a host key challenge");
+        };
+        sessions
+            .trust("roaming", &challenge, "once", |_| unreachable!())
+            .unwrap();
+        assert!(matches!(
+            event(&mut events).await,
+            Event::State {
+                state: "ready",
+                generation: Some(1),
+                ..
+            }
+        ));
+        let socket = sockets.recv().await.unwrap();
+        unavailable.store(true, Ordering::Relaxed);
+        socket.shutdown(Shutdown::Both).unwrap();
+        assert!(matches!(
+            event(&mut events).await,
+            Event::State {
+                state: "reconnecting",
+                ..
+            }
+        ));
+        sessions
+            .input_with_source(vec![(
+                "roaming".into(),
+                "outage-input".into(),
+                true,
+                Some(1),
+            )])
+            .unwrap();
+        timeout(Duration::from_secs(5), failed.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        unavailable.store(false, Ordering::Relaxed);
+        assert!(matches!(
+            event(&mut events).await,
+            Event::State {
+                state: "ready",
+                generation: Some(2),
+                ..
+            }
+        ));
+        sessions
+            .input_with_source(vec![
+                ("roaming".into(), "stale-input".into(), true, Some(1)),
+                ("roaming".into(), "new-input".into(), true, Some(2)),
+            ])
+            .unwrap();
+        let data = timeout(Duration::from_secs(5), output.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(data, b"new-input");
+        sessions
+            .input_with_source(vec![("roaming".into(), "exit\r".into(), true, Some(2))])
+            .unwrap();
+        assert!(matches!(
+            event(&mut events).await,
+            Event::State {
+                state: "closed",
+                ..
+            }
+        ));
+        assert!(timeout(Duration::from_millis(1200), sockets.recv())
+            .await
+            .unwrap()
+            .is_some());
+        assert!(timeout(Duration::from_millis(1200), sockets.recv())
+            .await
+            .is_err());
+        server.abort();
     }
 
     #[tokio::test]

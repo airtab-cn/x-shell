@@ -72,6 +72,8 @@ pub enum Event {
     State {
         state: &'static str,
         message: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        generation: Option<u32>,
     },
     Trust {
         challenge: String,
@@ -97,7 +99,7 @@ struct TrustRequest {
 
 struct Entry {
     cancelled: CancellationToken,
-    input: mpsc::Sender<Vec<u8>>,
+    input: Mutex<(u32, mpsc::Sender<Vec<u8>>)>,
     binary_input: bool,
     size: watch::Sender<Size>,
     pending: Mutex<usize>,
@@ -146,7 +148,7 @@ impl Sessions {
         let (size, resize) = watch::channel(size);
         let entry = Arc::new(Entry {
             cancelled: CancellationToken::new(),
-            input,
+            input: Mutex::new((0, input)),
             binary_input,
             size,
             pending: Mutex::new(0),
@@ -170,7 +172,10 @@ impl Sessions {
             entry.state("connecting", None);
             let result = match target {
                 Target::Local => local::run(entry.clone(), read, resize).await,
-                Target::Ssh(target) => remote::run(entry.clone(), target, read, resize).await,
+                Target::Ssh(target) => {
+                    drop(read);
+                    remote::run(entry.clone(), target, resize).await
+                }
                 Target::Sftp(target) => remote::run_files(entry.clone(), target).await,
                 Target::Vnc { host, port } => vnc::run(entry.clone(), host, port, read).await,
             };
@@ -221,19 +226,32 @@ impl Sessions {
         self.input_with_source(
             inputs
                 .into_iter()
-                .map(|(id, data)| (id, data, true))
+                .map(|(id, data)| (id, data, true, None))
                 .collect(),
         )
     }
 
-    pub fn input_with_source(&self, inputs: Vec<(String, String, bool)>) -> Result<()> {
-        if inputs.iter().any(|(_, data, _)| data.len() > 1024 * 1024) {
+    pub fn input_with_source(
+        &self,
+        inputs: Vec<(String, String, bool, Option<u32>)>,
+    ) -> Result<()> {
+        if inputs
+            .iter()
+            .any(|(_, data, _, _)| data.len() > 1024 * 1024)
+        {
             return Err("终端输入过长或同步目标过多".into());
         }
         let mut queued = Vec::with_capacity(inputs.len());
-        for (id, data, user) in inputs {
+        for (id, data, user, generation) in inputs {
             if let Some(entry) = self.find(&id).filter(|entry| !entry.binary_input) {
-                match entry.input.clone().try_reserve_owned() {
+                let sender = {
+                    let input = entry.input.lock().unwrap();
+                    if generation.is_some_and(|expected| expected != input.0) {
+                        continue;
+                    }
+                    input.1.clone()
+                };
+                match sender.try_reserve_owned() {
                     Ok(permit) => queued.push((permit, data, user, entry)),
                     Err(mpsc::error::TrySendError::Closed(_)) => (),
                     Err(mpsc::error::TrySendError::Full(_)) => {
@@ -259,8 +277,9 @@ impl Sessions {
             .find(id)
             .filter(|entry| entry.binary_input)
             .ok_or("VNC 连接已关闭")?;
-        entry
-            .input
+        let input = entry.input.lock().unwrap();
+        input
+            .1
             .try_send(data.to_vec())
             .map_err(|failure| match failure {
                 mpsc::error::TrySendError::Closed(_) => "VNC 连接已关闭".into(),
@@ -314,7 +333,11 @@ impl Sessions {
 
 impl Entry {
     fn state(&self, state: &'static str, message: Option<String>) {
-        (self.event)(Event::State { state, message });
+        (self.event)(Event::State {
+            state,
+            message,
+            generation: None,
+        });
     }
 
     async fn send_output(&self, data: &[u8]) -> Result<()> {

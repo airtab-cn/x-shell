@@ -565,6 +565,7 @@ struct Input {
     data: String,
     #[serde(default)]
     user: bool,
+    generation: Option<u32>,
 }
 
 #[tauri::command]
@@ -572,7 +573,7 @@ fn shell_input(state: State<'_, Workspace>, inputs: Vec<Input>) -> Result<()> {
     state.sessions.input_with_source(
         inputs
             .into_iter()
-            .map(|input| (input.id, input.data, input.user))
+            .map(|input| (input.id, input.data, input.user, input.generation))
             .collect(),
     )
 }
