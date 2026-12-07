@@ -150,8 +150,10 @@ export function terminalColors(term: Terminal) {
           const end = offset + (glyph.getChars().length || 1);
           while (matchIndex < matches.length && matches[matchIndex].end <= offset) matchIndex++;
           const match = matches[matchIndex];
-          paints[column] = (glyph.bg & INPUT_CELL) ? input
+          const paint = (glyph.bg & INPUT_CELL) ? input
             : match && match.start < end ? match.color : undefined;
+          // xterm applies decorations after swapping inverse colors. An override can make both colors identical.
+          paints[column] = paint && !glyph.isInverse() ? paint : undefined;
           offset = end;
         }
         const visitCell = service.forEachDecorationAtCell;
