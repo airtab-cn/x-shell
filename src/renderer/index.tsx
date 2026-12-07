@@ -1,5 +1,5 @@
 import { TranslationContext, useLocale, useTranslation } from './i18n';
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -13,6 +13,7 @@ import type { AppEvent, Background, Connection, Profile, ProfileDraft, Protocol,
 import { shortcutAction } from '../shared/shortcuts';
 import { CommandForm, ConnectionForm, ContextMenu, DeleteForm, GroupForm, Modal, protocolIcons, SecretForm, TrustForm } from './forms';
 import { SettingsPanel } from './settings';
+import { SettingsSelect } from './settings-select';
 import { FilePanel } from './files';
 import { isTerminal, paneName, paneScope } from './panes';
 import { SftpPane } from './remote-pane';
@@ -24,11 +25,14 @@ import './style.css';
 const TerminalPane = lazy(() => import('./terminal').then(module => ({ default: module.TerminalPane })));
 const VncPane = lazy(() => import('./vnc').then(module => ({ default: module.VncPane })));
 
-type Direction = 'side' | 'stack';
-type Tab = { id: string; panes: Pane[]; focused: string; direction: Direction; ratio: number; sync: boolean };
-type Target = { tab: string; direction: Direction };
-type Confirmation = { tab: string; from: string; ids: string[]; command: QuickCommand; names: string[] };
-type CloseTarget = { tabs: string[] } | { tab: string; pane: string };
+type SplitPreferences = Pick<Settings, 'splitDirection' | 'splitSideCount' | 'splitStackCount'>;
+type Confirmation = { from: string; ids: string[]; command: QuickCommand; names: string[] };
+function splitDimensions(total: number, { splitDirection, splitSideCount, splitStackCount }: SplitPreferences) {
+  const limit = splitDirection === 'side' ? splitSideCount : splitStackCount;
+  const across = Math.max(1, Math.min(total, limit));
+  const wrap = Math.max(1, Math.ceil(total / across));
+  return splitDirection === 'side' ? { columns: across, rows: wrap } : { columns: wrap, rows: across };
+}
 type Dialog =
   | { kind: 'connection'; profile?: Profile; temporary?: Pane; group?: string; useSelected?: boolean }
   | { kind: 'group' }
@@ -37,8 +41,8 @@ type Dialog =
   | { kind: 'command'; draft: QuickCommand; owner: string }
   | { kind: 'removeProfile'; profile: Profile }
   | { kind: 'removeGroup'; group: string }
-  | { kind: 'split'; tab: string }
-  | { kind: 'closeSessions'; title: string; names: string[]; target: CloseTarget }
+  | { kind: 'split' }
+  | { kind: 'closeSessions'; title: string; names: string[]; target: string[] }
   | { kind: 'rm'; data: Confirmation };
 type Menu = { x: number; y: number } & ({ kind: 'profile'; value: Profile } | { kind: 'command'; value: QuickCommand; owner: string } | { kind: 'tab'; id: string });
 
@@ -47,11 +51,6 @@ const activeIconSize = 17;
 function makePane(connection: Connection): Pane {
   return { id: crypto.randomUUID(), run: crypto.randomUUID(), state: 'connecting', connection };
 }
-function inputTargets(tab: Tab, from: string, user: boolean): Pane[] {
-  const connected = tab.panes.filter(pane => pane.state === 'ready');
-  return user && tab.sync ? connected : connected.filter(pane => pane.id === from);
-}
-
 function App() {
   const [loaded, setLoaded] = useState(false);
   const updater = useUpdater(loaded);
@@ -64,8 +63,11 @@ function App() {
   const t = useLocale(settings.language);
   const [background, setBackground] = useState<Background | null>(null);
   const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
-  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [tabs, setTabs] = useState<Pane[]>([]);
   const [active, setActive] = useState('');
+  const [split, setSplit] = useState(false);
+  const [sync, setSync] = useState(false);
+  const [splitRatio, setSplitRatio] = useState(50);
   const [find, setFind] = useState('');
   const [selectedEntry, setSelectedEntry] = useState<{ profileId: string; group: string }>();
   const [folders, setFolders] = useState<string[]>([]);
@@ -81,8 +83,11 @@ function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settingsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pendingSettings = useRef<Partial<Settings>>({});
-  const workspace = tabs.find(tab => tab.id === active);
-  const focused = workspace?.panes.find(pane => pane.id === workspace.focused);
+  const focused = tabs.find(pane => pane.id === active);
+  const splitVisible = split && tabs.length > 1;
+  const connectedShells = tabs.filter(pane => pane.state === 'ready' && isTerminal(pane)).length;
+  const { columns, rows } = splitDimensions(splitVisible ? tabs.length : 1, settings);
+  const pairAxis = splitVisible && tabs.length === 2 ? columns === 2 ? 'side' : 'stack' : undefined;
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
   const shade = Math.round(settings.backgroundShade * 255 / 100);
   const terminalDark = background ? dark : shade < 117;
@@ -125,7 +130,7 @@ function App() {
       } else if (event.type === 'logError') {
         setLogError(event.message);
       } else if (event.type === 'state') {
-        if (tabsRef.current.some(tab => tab.panes.some(pane => pane.run === event.id && pane.connection.kind === 'vnc'))) return;
+        if (tabsRef.current.some(pane => pane.run === event.id && pane.connection.kind === 'vnc')) return;
         updateConnectionState(event.id, event.state, event.message);
         if (event.state === 'closed' || event.state === 'error') {
           setTrust(list => list.filter(value => value.id !== event.id || value.previous));
@@ -137,6 +142,9 @@ function App() {
   }, []);
 
   useEffect(() => api.watchTitlebar(setTitlebarMode), []);
+  useEffect(() => {
+    if (!splitVisible || connectedShells < 2) setSync(false);
+  }, [splitVisible, connectedShells]);
 
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
@@ -153,46 +161,22 @@ function App() {
     return () => document.removeEventListener('keydown', keyboard, true);
   }, [loaded, dialog, trust.length, settings.shortcuts]);
 
-  function setTab(id: string, update: (tab: Tab) => Tab) {
-    setTabs(current => current.map(tab => tab.id === id ? update(tab) : tab));
-  }
-
   function updateConnectionState(id: string, state: SessionState, message?: string) {
-    setTabs(current => current.map(tab => {
-      if (!tab.panes.some(pane => pane.run === id)) return tab;
-      const panes = tab.panes.map(pane => pane.run === id ? { ...pane, state, message } : pane);
-      return { ...tab, panes, sync: tab.sync && panes.filter(pane => pane.state === 'ready').length >= 2 };
-    }));
+    setTabs(current => current.map(pane => pane.run === id ? { ...pane, state, message } : pane));
   }
 
-  function addPane(connection: Connection, target?: Target) {
+  function addPane(connection: Connection) {
     const pane = makePane(connection);
-    if (target) {
-      setFile(undefined);
-      setTab(target.tab, tab => tab.panes.length >= 2 ? tab : {
-        ...tab, direction: target.direction, panes: [...tab.panes, pane], focused: pane.id,
-      });
-      setActive(target.tab);
-    } else {
-      appendTab([pane]);
-    }
-  }
-
-  function appendTab(panes: Pane[], layout?: Tab) {
-    const id = crypto.randomUUID();
-    const focusedIndex = layout?.panes.findIndex(pane => pane.id === layout.focused) ?? 0;
-    const tab: Tab = { id, panes, focused: (panes[focusedIndex] ?? panes[0]).id,
-      direction: layout?.direction ?? 'side', ratio: layout?.ratio ?? 50, sync: false };
-    setTabs(current => [...current, tab]);
-    setActive(id);
+    setTabs(current => [...current, pane]);
+    setActive(pane.id);
     setFile(undefined);
   }
 
-  function connect(profile: Profile, options: { kind?: Protocol; target?: Target; temporary?: boolean; secret?: string; replacing?: Pane } = {}) {
+  function connect(profile: Profile, options: { kind?: Protocol; temporary?: boolean; secret?: string; replacing?: Pane } = {}) {
     const kind = options.kind ?? profile.protocol;
     function open(connection: Connection) {
       if (options.replacing) replacePane(options.replacing, connection);
-      else addPane(connection, options.target);
+      else addPane(connection);
     }
     if (kind === 'vnc') {
       setDialog(undefined);
@@ -214,10 +198,7 @@ function App() {
   }
 
   function replacePane(pane: Pane, connection: Connection) {
-    setTabs(current => current.map(tab => ({
-      ...tab,
-      panes: tab.panes.map(item => item.id === pane.id ? { ...makePane(connection), id: pane.id } : item),
-    })));
+    setTabs(current => current.map(item => item.id === pane.id ? { ...makePane(connection), id: pane.id } : item));
     setFile(value => value === pane.run ? undefined : value);
   }
 
@@ -234,28 +215,16 @@ function App() {
     }
   }
 
-  function requestClose(title: string, target: CloseTarget) {
-    const affected = 'tabs' in target ? tabs.filter(tab => target.tabs.includes(tab.id)).flatMap(tab => tab.panes)
-      : tabs.find(tab => tab.id === target.tab)?.panes.filter(pane => pane.id === target.pane) ?? [];
+  function requestClose(title: string, target: string[]) {
+    const affected = tabs.filter(pane => target.includes(pane.id));
     setMenu(undefined);
     if (affected.length) setDialog({ kind: 'closeSessions', title, names: affected.map(pane => paneName(pane, t)), target });
   }
 
-  function closeSessions(target: CloseTarget) {
+  function closeSessions(target: string[]) {
     setDialog(undefined);
     const current = tabsRef.current;
-    if ('pane' in target) {
-      const tab = current.find(tab => tab.id === target.tab);
-      const pane = tab?.panes.find(pane => pane.id === target.pane);
-      if (!tab || !pane) return;
-      if (tab.panes.length > 1) {
-        const remaining = tab.panes.filter(item => item.id !== pane.id);
-        setTab(tab.id, value => ({ ...value, panes: remaining, focused: remaining[0].id, sync: false }));
-        removeRuntime([pane]);
-        return;
-      }
-    }
-    const closing = new Set('tabs' in target ? target.tabs : [target.tab]);
+    const closing = new Set(target);
     const activeIndex = current.findIndex(tab => tab.id === active);
     if (closing.has(active)) {
       const next = current.slice(activeIndex + 1).find(tab => !closing.has(tab.id))
@@ -263,14 +232,16 @@ function App() {
       setActive(next?.id ?? '');
     }
     setTabs(tabs => tabs.filter(tab => !closing.has(tab.id)));
-    removeRuntime(current.filter(tab => closing.has(tab.id)).flatMap(tab => tab.panes));
+    const remaining = current.filter(pane => !closing.has(pane.id));
+    if (remaining.length < 2) setSplit(false);
+    removeRuntime(current.filter(pane => closing.has(pane.id)));
   }
 
   function tabActions(index: number) {
     const tab = tabs[index];
-    const closeAction = (label: string, targets: Tab[]) => ({ label, run: () => requestClose(label, { tabs: targets.map(item => item.id) }) });
+    const closeAction = (label: string, targets: Pane[]) => ({ label, run: () => requestClose(label, targets.map(item => item.id)) });
     return [
-      { label: t("复制会话"), run: () => { setMenu(undefined); appendTab(tab.panes.map(pane => makePane(pane.connection)), tab); } },
+      { label: t("复制会话"), run: () => { setMenu(undefined); addPane(tab.connection); } },
       closeAction(t("关闭当前会话"), [tab]),
       ...(index > 0 ? [closeAction(t("关闭左边会话"), tabs.slice(0, index))] : []),
       ...(index < tabs.length - 1 ? [closeAction(t("关闭右边会话"), tabs.slice(index + 1))] : []),
@@ -284,19 +255,19 @@ function App() {
     setFile(value => value && ids.includes(value) ? undefined : value);
     const temporary = panes.filter(pane => pane.connection.kind === 'ssh' && pane.connection.temporary).map(paneScope);
     if (temporary.length) setCommands(current => current.filter(command => !temporary.includes(command.scope)
-      || tabsRef.current.some(tab => tab.panes.some(pane => !ids.includes(pane.run) && paneScope(pane) === command.scope))));
+      || tabsRef.current.some(pane => !ids.includes(pane.run) && paneScope(pane) === command.scope)));
   }
 
-  function focusPane(tab: Tab, pane: Pane) {
-    if (tabsRef.current.find(item => item.id === tab.id)?.focused !== pane.id) {
-      setTab(tab.id, current => ({ ...current, focused: pane.id }));
-    }
+  function inputTargets(from: Pane, user: boolean): Pane[] {
+    const current = tabsRef.current.find(pane => pane.run === from.run);
+    if (!current || current.state !== 'ready') return [];
+    if (!user || !splitVisible || !sync) return [current];
+    return tabsRef.current.filter(pane => pane.state === 'ready' && isTerminal(pane));
   }
 
-  function sendInput(tabId: string, pane: Pane, text: string, user: boolean, paste = false, track = user) {
-    const tab = tabsRef.current.find(item => item.id === tabId);
-    if (!tab || !text) return;
-    const inputs = inputTargets(tab, pane.id, user).map(target => {
+  function sendInput(pane: Pane, text: string, user: boolean, paste = false, track = user) {
+    if (!text) return;
+    const inputs = inputTargets(pane, user).map(target => {
       const surface = surfaces.current.get(target.run);
       if (track) surface?.trackInput(text);
       return { id: target.run, data: paste ? surface?.paste(text) ?? text : text, user };
@@ -304,27 +275,26 @@ function App() {
     if (inputs.length) void api.input(inputs).catch(report);
   }
 
-  function runCommand(tab: Tab, pane: Pane, command: QuickCommand) {
-    const targets = inputTargets(tab, pane.id, true);
+  function runCommand(pane: Pane, command: QuickCommand) {
+    const targets = inputTargets(pane, true);
     if (!targets.length) return;
     if (settings.confirmRm && isRm(command.command)) {
-      setDialog({ kind: 'rm', data: { tab: tab.id, from: pane.id, ids: targets.map(item => item.run), names: targets.map(item => paneName(item, t)), command } });
+      setDialog({ kind: 'rm', data: { from: pane.id, ids: targets.map(item => item.run), names: targets.map(item => paneName(item, t)), command } });
     } else {
-      sendInput(tab.id, pane, command.command, true, true, false);
+      sendInput(pane, command.command, true, true, false);
       surfaces.current.get(pane.run)?.focus();
     }
   }
 
   function confirmRm(value: Confirmation) {
-    const tab = tabsRef.current.find(item => item.id === value.tab);
-    const from = tab?.panes.find(pane => pane.id === value.from);
-    const current = tab ? inputTargets(tab, value.from, true) : [];
+    const from = tabsRef.current.find(pane => pane.id === value.from);
+    const current = from ? inputTargets(from, true) : [];
     setDialog(undefined);
-    if (!tab || !from || current.length !== value.ids.length || current.some((pane, index) => pane.run !== value.ids[index])) {
+    if (!from || current.length !== value.ids.length || current.some((pane, index) => pane.run !== value.ids[index])) {
       toast(t("目标会话已变化，请重新选择快捷命令"));
       return;
     }
-    sendInput(tab.id, from, value.command.command, true, true, false);
+    sendInput(from, value.command.command, true, true, false);
     requestAnimationFrame(() => surfaces.current.get(from.run)?.focus());
   }
 
@@ -360,9 +330,9 @@ function App() {
         setFind('');
       }
     }
-    if (temporary) setTabs(current => current.map(tab => ({ ...tab, panes: tab.panes.map(pane => pane.id === temporary.id
+    if (temporary) setTabs(current => current.map(pane => pane.id === temporary.id
       ? { ...pane, connection: { kind: 'ssh', profile, secret: credential || undefined } }
-      : pane) })));
+      : pane));
     if (action === 'save') setDialog(undefined);
     else if (temporary) connect(profile, { replacing: temporary, secret: credential || undefined });
     else connect(profile, { temporary: action === 'connect', secret: credential || undefined });
@@ -436,30 +406,29 @@ function App() {
     } catch (error) { report(error); }
   }
 
-  function dragSplit(event: PointerEvent<HTMLDivElement>, tab: Tab) {
+  function dragSplit(event: PointerEvent<HTMLDivElement>) {
     const handle = event.currentTarget;
     const grid = handle.parentElement!;
     const rect = grid.getBoundingClientRect();
-    const side = tab.direction === 'side';
+    const side = pairAxis === 'side';
     const size = side ? rect.width : rect.height;
     const start = side ? event.clientX : event.clientY;
-    let value = tab.ratio;
+    let value = splitRatio;
     const move = (pointer: globalThis.PointerEvent) => {
       const position = side ? pointer.clientX : pointer.clientY;
-      value = Math.min(72, Math.max(28, tab.ratio + (position - start) / size * 100));
+      value = Math.min(72, Math.max(28, splitRatio + (position - start) / size * 100));
       grid.style.setProperty('--split', value + '%');
     };
     const finish = () => {
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('lostpointercapture', finish);
-      setTab(tab.id, current => ({ ...current, ratio: value }));
+      setSplitRatio(value);
     };
     handle.setPointerCapture(event.pointerId);
     handle.addEventListener('pointermove', move);
     handle.addEventListener('lostpointercapture', finish);
   }
 
-  const termPanes = tabs.flatMap(tab => tab.panes);
   const filter = find.trim().toLowerCase();
   const grouped = new Map<string, Profile[]>();
   for (const profile of profiles) {
@@ -473,9 +442,8 @@ function App() {
   }
   const visibleGroups = groups.filter(group => group.toLowerCase().includes(filter) || grouped.has(group));
   if (grouped.has('')) visibleGroups.push('');
-  const availableFile = workspace?.panes.find(pane => pane.run === file && pane.state === 'ready')?.run;
+  const availableFile = tabs.find(pane => (splitVisible || pane.id === active) && pane.run === file && pane.state === 'ready')?.run;
   const currentTrust = trust[0];
-  const canSplit = workspace?.panes.every(isTerminal) ?? false;
 
   return <TranslationContext.Provider value={t}><div className={`app ${dark ? 'dark' : 'light'} ${api.platform === 'darwin' ? 'mac' : 'win'} ${background ? 'image-background' : 'solid-background'}`}
     style={{ '--window-opacity': `${windowOpacity}%`, '--window-background': background ? 'transparent' : `rgb(${shade} ${shade} ${shade})`,
@@ -504,7 +472,7 @@ function App() {
         </header>
         {settings.collapsed ? <button className="icon-button rail-session" title={focused ? paneName(focused, t) : t("会话")}
           aria-label={t("展开服务器会话")} onClick={() => updateSettings({ collapsed: false })}><PanelsTopLeft />
-          {termPanes.some(pane => pane.state === 'ready' && pane.connection.kind !== 'local') && <i />}</button>
+          {tabs.some(pane => pane.state === 'ready' && pane.connection.kind !== 'local') && <i />}</button>
           : <>
             <label className="search-box"><Search size={16} /><input value={find} aria-label={t("搜索会话")} placeholder={t("搜索会话")} onChange={event => setFind(event.target.value)} /></label>
             <div className="session-tree">
@@ -524,7 +492,7 @@ function App() {
                       onClick={() => setDialog({ kind: 'removeGroup', group })}><Trash2 /></button>}
                   </div>
                   {expanded && grouped.get(group)?.map(profile => {
-                    const connected = termPanes.some(pane => paneScope(pane) === profile.id && pane.state === 'ready');
+                    const connected = tabs.some(pane => paneScope(pane) === profile.id && pane.state === 'ready');
                     const ProtocolIcon = protocolIcons[profile.protocol];
                     const selected = selectedEntry?.profileId === profile.id && selectedEntry.group === group;
                     const select = () => { if (!selected) setSelectedEntry({ profileId: profile.id, group }); };
@@ -580,25 +548,30 @@ function App() {
           <div className="tabs" aria-label={t("连接标签")}>
             {tabs.map(tab => <div className={`tab ${tab.id === active ? 'active' : ''}`} key={tab.id}
               onContextMenu={event => { event.preventDefault(); setMenu({ kind: 'tab', id: tab.id, x: event.clientX, y: event.clientY }); }}>
-              <button aria-pressed={tab.id === active} onClick={() => { setActive(tab.id); setFile(undefined); }} onKeyDown={event => {
+              <button aria-pressed={tab.id === active} onClick={() => {
+                setActive(tab.id);
+                setFile(undefined);
+                if (splitVisible) document.getElementById(`pane-${tab.id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              }} onKeyDown={event => {
                 if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
                 event.preventDefault();
                 const bounds = event.currentTarget.getBoundingClientRect();
                 setMenu({ kind: 'tab', id: tab.id, x: bounds.left, y: bounds.bottom });
               }}>
-                <i className={tab.panes.some(pane => pane.state === 'ready') ? 'online' : ''} />
-                <span>{tab.panes.length > 1 ? t("分屏工作区") : paneName(tab.panes[0], t)}</span>
+                <i className={tab.state === 'ready' ? 'online' : ''} />
+                <span>{paneName(tab, t)}</span>
               </button>
-              <button className="icon-button" aria-label={t("关闭标签 {0}", paneName(tab.panes[0], t))}
-                onClick={() => requestClose(t("关闭当前会话"), { tabs: [tab.id] })}><X /></button>
+              <button className="icon-button" aria-label={t("关闭标签 {0}", paneName(tab, t))}
+                onClick={() => requestClose(t("关闭当前会话"), [tab.id])}><X /></button>
             </div>)}
             <button className="icon-button new-tab" title={t("新建连接")} aria-label={t("新建连接")} disabled={!loaded} onClick={() => setDialog({ kind: 'connection' })}><Plus /></button>
           </div>
           <div className="work-tools">
-            {workspace && workspace.panes.length === 2 && <button className="sync" role="switch" aria-checked={workspace.sync}
-              aria-label={t("同步输入")} disabled={!workspace.panes.every(pane => pane.state === 'ready')}
-              onClick={() => setTab(workspace.id, tab => ({ ...tab, sync: !tab.sync }))}>{t("同步输入")}{workspace.sync ? ' · 2' : ''}<i /></button>}
-            <button className="icon-button" title={t("分屏")} aria-label={t("分屏")} disabled={!canSplit} onClick={() => workspace && canSplit && setDialog({ kind: 'split', tab: workspace.id })}><SplitSquareHorizontal size={activeIconSize} /></button>
+            {splitVisible && <button className="sync" role="switch" aria-checked={sync}
+              aria-label={t("同步输入")} disabled={connectedShells < 2}
+              onClick={() => setSync(!sync)}>{t("同步输入")}{sync ? ` · ${connectedShells}` : ''}<i /></button>}
+            <button className={`icon-button ${splitVisible ? 'on' : ''}`} title={t("分屏")} aria-label={t("分屏")}
+              disabled={tabs.length < 2} onClick={() => setDialog({ kind: 'split' })}><SplitSquareHorizontal size={activeIconSize} /></button>
           </div>
         </div>
         <div className="workarea">
@@ -612,48 +585,51 @@ function App() {
                 {!loaded && <small>{t("正在打开本地工作区…")}</small>}
               </div>
             </div>}
-            {tabs.map(tab => <Suspense key={tab.id} fallback={<div className="empty-terminal" hidden={tab.id !== active}>
-              <span role="status">{t("正在打开会话…")}</span></div>}>
-              <div className={`pane-grid ${tab.panes.length === 2 ? tab.direction : ''}`}
-              style={{ '--split': `${tab.ratio}%` } as CSSProperties} hidden={tab.id !== active}>
-              {tab.panes.map((pane, index) => {
+            {tabs.length > 0 && <div className={`pane-grid ${pairAxis ?? (splitVisible ? `multi-pane ${settings.splitDirection}` : '')}`}
+              style={{ '--split': `${splitRatio}%`, '--columns': columns, '--rows': rows } as CSSProperties}>
+              {tabs.map((pane, index) => {
+                const visible = splitVisible || pane.id === active;
+                const focused = pane.id === active;
                 const Remote = pane.connection.kind === 'sftp' ? SftpPane : pane.connection.kind === 'vnc' ? VncPane : undefined;
-                if (Remote) return <Remote key={pane.id} pane={pane}
-                  onState={(state, message) => updateConnectionState(pane.run, state, message)}
-                  onReconnect={() => reconnect(pane)} onClose={() => requestClose(t("关闭当前会话"), { tab: tab.id, pane: pane.id })} />;
-                return <Fragment key={pane.id}>
-                  {index > 0 && <div className="divider" role="separator" tabIndex={0}
-                    aria-label={t("调整分屏比例")} aria-valuenow={Math.round(tab.ratio)}
-                    aria-orientation={tab.direction === 'side' ? 'vertical' : 'horizontal'}
-                    onPointerDown={event => dragSplit(event, tab)}
-                    onKeyDown={event => {
-                      const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : 0;
-                      if (!direction) return;
-                      event.preventDefault();
-                      setTab(tab.id, value => ({ ...value, ratio: Math.max(28, Math.min(72, value.ratio + direction * 4)) }));
-                    }} />}
-                  <TerminalPane {...{ pane, settings, surfaces }} dark={terminalDark} visible={tab.id === active} focused={tab.focused === pane.id}
-                    commands={commands.filter(command => command.scope === paneScope(pane))}
-                    onFocus={() => focusPane(tab, pane)}
-                    onInput={(data, user) => sendInput(tab.id, pane, data, user)}
-                    onPaste={text => sendInput(tab.id, pane, text, true, true)}
-                    onClipboardError={report}
-                    onOpenError={message => updateConnectionState(pane.run, 'error', message)}
-                    onReconnect={() => reconnect(pane)}
-                    onClose={() => requestClose(t("关闭当前会话"), { tab: tab.id, pane: pane.id })}
-                    onFiles={() => setFile(value => value === pane.run ? undefined : pane.run)}
-                    onSaveTemporary={() => pane.connection.kind === 'ssh' && setDialog({ kind: 'connection', profile: pane.connection.profile, temporary: pane })}
-                    onNewCommand={() => setDialog({ kind: 'command', owner: paneName(pane, t), draft: { id: crypto.randomUUID(), scope: paneScope(pane), alias: '', group: '', command: '' } })}
-                    onCommand={command => runCommand(tab, pane, command)}
-                    onCommandMenu={(value, x, y) => setMenu({ kind: 'command', value, x, y, owner: paneName(pane, t) })} />
-                </Fragment>;
+                const onClose = () => requestClose(t("关闭当前会话"), [pane.id]);
+                return <div className="pane-slot" id={`pane-${pane.id}`} key={pane.id} hidden={!visible}
+                  style={pairAxis === 'side' ? { gridColumn: index * 2 + 1 } : pairAxis === 'stack' ? { gridRow: index * 2 + 1 } : undefined}
+                  onFocus={() => setActive(pane.id)} onPointerDown={Remote ? () => setActive(pane.id) : undefined}>
+                  <Suspense fallback={<div className="empty-terminal"><span role="status">{t("正在打开会话…")}</span></div>}>
+                    {Remote ? <Remote pane={pane} onClose={onClose}
+                      onState={(state, message) => updateConnectionState(pane.run, state, message)}
+                      onReconnect={() => reconnect(pane)} /> :
+                    <TerminalPane {...{ pane, settings, surfaces, visible, focused, onClose }} dark={terminalDark}
+                      commands={commands.filter(command => command.scope === paneScope(pane))}
+                      onInput={(data, user) => sendInput(pane, data, user)}
+                      onPaste={text => sendInput(pane, text, true, true)}
+                      onClipboardError={report}
+                      onOpenError={message => updateConnectionState(pane.run, 'error', message)}
+                      onReconnect={() => reconnect(pane)}
+                      onFiles={() => setFile(value => value === pane.run ? undefined : pane.run)}
+                      onSaveTemporary={() => pane.connection.kind === 'ssh' && setDialog({ kind: 'connection', profile: pane.connection.profile, temporary: pane })}
+                      onNewCommand={() => setDialog({ kind: 'command', owner: paneName(pane, t), draft: { id: crypto.randomUUID(), scope: paneScope(pane), alias: '', group: '', command: '' } })}
+                      onCommand={command => runCommand(pane, command)}
+                      onCommandMenu={(value, x, y) => setMenu({ kind: 'command', value, x, y, owner: paneName(pane, t) })} />}
+                  </Suspense>
+                </div>;
               })}
-            </div></Suspense>)}
+              {pairAxis && <div className="divider" role="separator" tabIndex={0}
+                aria-label={t("调整分屏比例")} aria-valuenow={Math.round(splitRatio)}
+                aria-orientation={pairAxis === 'side' ? 'vertical' : 'horizontal'}
+                onPointerDown={dragSplit}
+                onKeyDown={event => {
+                  const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : 0;
+                  if (!direction) return;
+                  event.preventDefault();
+                  setSplitRatio(value => Math.max(28, Math.min(72, value + direction * 4)));
+                }} />}
+            </div>}
           </div>
           {availableFile && <FilePanel key={availableFile} id={availableFile} close={() => setFile(undefined)} />}
         </div>
         {(focused || !persistent) && <footer className="work-status">
-          {focused && <><Circle fill="currentColor" size={7} />
+          {focused && <><Circle fill="currentColor" size={7} className={focused.state === 'ready' ? 'online' : undefined} />
             <span>{focused.connection.kind === 'local' ? t("本地") : focused.connection.kind.toUpperCase()}</span>
             {isTerminal(focused) && <><i /><span>UTF-8</span></>}<i /><span>{paneName(focused, t)}</span></>}
           {!persistent && <span className="storage-warning" role="status">{t("临时工作区 · 退出后清除本次变更")}</span>}
@@ -689,14 +665,15 @@ function App() {
         setProfiles(current => [...current, ...imported.filter(profile => !current.some(item => item.id === profile.id))]);
       }} />}
     {dialog?.kind === 'command' && <CommandForm {...dialog} close={() => setDialog(undefined)} save={saveCommand} />}
-    {dialog?.kind === 'split' && <SplitPicker tab={tabs.find(tab => tab.id === dialog.tab)!} profiles={profiles.filter(profile => profile.protocol === 'ssh')}
-      close={() => setDialog(undefined)} apply={(direction, profile) => {
-        const tab = tabs.find(item => item.id === dialog.tab);
-        if (!tab) return;
+    {dialog?.kind === 'split' && <SplitPicker settings={settings} enabled={splitVisible}
+      close={() => setDialog(undefined)} apply={layout => {
+        updateSettings(layout);
+        setSplit(true);
         setDialog(undefined);
-        if (tab.panes.length === 2) setTab(tab.id, value => ({ ...value, direction }));
-        else if (profile) connect(profile, { target: { tab: tab.id, direction } });
-        else addPane({ kind: 'local' }, { tab: tab.id, direction });
+      }} reset={() => {
+        setSplit(false);
+        setSync(false);
+        setDialog(undefined);
       }} />}
     {dialog?.kind === 'removeProfile' && <DeleteForm title={t('删除会话')}
       message={t('删除「{0}」及其保存的快捷命令？', dialog.profile.name)}
@@ -728,25 +705,32 @@ function App() {
   </div></TranslationContext.Provider>;
 }
 
-function SplitPicker({ tab, profiles, close, apply }: {
-  tab: Tab; profiles: Profile[]; close(): void; apply(direction: Direction, profile?: Profile): void;
+function SplitPicker({ settings, enabled, close, apply, reset }: {
+  settings: Settings; enabled: boolean; close(): void; apply(layout: SplitPreferences): void; reset(): void;
 }) {
   const t = useTranslation();
-  const [direction, setDirection] = useState<Direction>(tab.direction);
-  const [host, setHost] = useState('local');
-  return <Modal title={t("终端分屏")} close={close}>
-    <form onSubmit={event => { event.preventDefault(); apply(direction, profiles.find(profile => profile.id === host)); }}>
-      <div className="form-body">
-        <div className="field"><span>{t("布局")}</span><div className="segmented">
-          <button type="button" aria-pressed={direction === 'side'} onClick={() => setDirection('side')}>{t("左右分屏")}</button>
-          <button type="button" aria-pressed={direction === 'stack'} onClick={() => setDirection('stack')}>{t("上下分屏")}</button>
-        </div></div>
-        {tab.panes.length === 1 && <label>{t("第二个 Shell")}<select value={host} onChange={event => setHost(event.target.value)}>
-          <option value="local">{t("本地终端")}</option>{profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-        </select></label>}
+  const [layout, setLayout] = useState<SplitPreferences>({
+    splitDirection: settings.splitDirection, splitSideCount: settings.splitSideCount, splitStackCount: settings.splitStackCount,
+  });
+  const side = layout.splitDirection === 'side';
+  const countKey = side ? 'splitSideCount' : 'splitStackCount';
+  return <Modal title={t("终端分屏")} close={close} className="split-dialog">
+    <form onSubmit={event => { event.preventDefault(); apply(layout); }}>
+      <div className="form-body confirmation-body" data-autofocus tabIndex={-1}>
+        <div className="settings-group">
+          <SettingsSelect label={t("布局")} value={layout.splitDirection}
+            options={[{ value: 'side', label: t("左右分屏") }, { value: 'stack', label: t("上下分屏") }]}
+            onChange={splitDirection => setLayout(value => ({ ...value, splitDirection }))} />
+          <SettingsSelect label={side ? t("每行会话数") : t("每列会话数")} value={layout[countKey]}
+            options={[1, 2, 3, 4].map(value => ({ value, label: String(value) }))}
+            onChange={count => setLayout(value => ({ ...value, [countKey]: count }))} />
+        </div>
       </div>
-      <footer className="dialog-actions"><button type="button" className="button" onClick={close}>{t("取消")}</button>
-        <button className="button primary">{tab.panes.length > 1 ? t("应用") : t("打开分屏")}</button></footer>
+      <footer className="dialog-actions">
+        {enabled && <button type="button" className="button subtle" onClick={reset}>{t("退出分屏")}</button>}
+        <button type="button" className="button" onClick={close}>{t("取消")}</button>
+        <button className="button primary">{t(enabled ? "应用" : "打开分屏")}</button>
+      </footer>
     </form>
   </Modal>;
 }

@@ -1,4 +1,7 @@
 {
+  "每行会话数": "Munkamenetek soronként",
+  "每列会话数": "Munkamenetek oszloponként",
+  "退出分屏": "Kilépés az osztott nézetből",
   "关闭按钮行为": "A bezárás gomb művelete",
   "最小化窗口": "Ablak kis méretűre állítása",
   "退出应用": "Kilépés az alkalmazásból",

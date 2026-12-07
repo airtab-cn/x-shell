@@ -185,6 +185,9 @@ pub enum WindowCloseAction {
 pub struct Settings {
     pub log_directory: Option<PathBuf>,
     pub window_close_action: WindowCloseAction,
+    split_direction: String,
+    split_side_count: u8,
+    split_stack_count: u8,
     language: String,
     theme: String,
     accent_color: String,
@@ -209,6 +212,9 @@ impl Default for Settings {
         Self {
             log_directory: None,
             window_close_action: WindowCloseAction::default(),
+            split_direction: "side".into(),
+            split_side_count: 2,
+            split_stack_count: 2,
             language: "zh-Hans".into(),
             theme: "dark".into(),
             accent_color: "#ff2534".into(),
@@ -257,6 +263,17 @@ impl Settings {
     fn patch(&mut self, patch: Value) {
         if let Ok(action) = WindowCloseAction::deserialize(&patch["windowCloseAction"]) {
             self.window_close_action = action;
+        }
+        if let Some(direction @ ("side" | "stack")) = patch["splitDirection"].as_str() {
+            self.split_direction = direction.into();
+        }
+        for (key, count) in [
+            ("splitSideCount", &mut self.split_side_count),
+            ("splitStackCount", &mut self.split_stack_count),
+        ] {
+            if let Some(value @ 1..=4) = patch[key].as_u64() {
+                *count = value as u8;
+            }
         }
         if let Some(value) = patch.get("logDirectory") {
             if value.is_null() {
@@ -1322,6 +1339,26 @@ mod tests {
         assert_eq!(settings.window_close_action, WindowCloseAction::Quit);
         settings.patch(serde_json::json!({"windowCloseAction": "minimize"}));
         assert_eq!(settings.window_close_action, WindowCloseAction::Minimize);
+    }
+
+    #[test]
+    fn split_preferences_remember_both_directions_and_reject_out_of_range_counts() {
+        let mut settings: Settings = decode("{}").unwrap();
+        assert_eq!(settings.split_direction, "side");
+        assert_eq!(
+            (settings.split_side_count, settings.split_stack_count),
+            (2, 2)
+        );
+        settings.patch(serde_json::json!({"splitDirection": "stack", "splitSideCount": 4, "splitStackCount": 3}));
+        let mut settings: Settings = decode(&encode(&settings).unwrap()).unwrap();
+        settings.patch(
+            serde_json::json!({"splitDirection": "bad", "splitSideCount": 0, "splitStackCount": 5}),
+        );
+        assert_eq!(settings.split_direction, "stack");
+        assert_eq!(
+            (settings.split_side_count, settings.split_stack_count),
+            (4, 3)
+        );
     }
 
     #[test]

@@ -41,6 +41,9 @@ export interface QuickCommand {
 export interface Settings {
   language: Language;
   windowCloseAction: 'minimize' | 'quit';
+  splitDirection: 'side' | 'stack';
+  splitSideCount: number;
+  splitStackCount: number;
   theme: 'dark' | 'light' | 'system';
   accentColor: string;
   font: string;
@@ -67,6 +70,9 @@ export interface HighlightRule {
 export const defaults: Settings = {
   language: 'zh-Hans',
   windowCloseAction: 'minimize',
+  splitDirection: 'side',
+  splitSideCount: 2,
+  splitStackCount: 2,
   theme: 'dark',
   accentColor: '#ff2534',
   font: 'Menlo, Consolas, monospace',
