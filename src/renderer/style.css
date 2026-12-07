@@ -23,7 +23,7 @@ svg { flex: 0 0 auto; vertical-align: middle; }
   --select: color-mix(in srgb, var(--accent) 13%, var(--panel));
   --backdrop: #000a;
   --green: #78c6a3;
-  --online-dot: #20df66;
+  --online-dot: #72F54A;
   --amber: #e8b771;
   --danger: #ff8990;
   accent-color: var(--accent);
