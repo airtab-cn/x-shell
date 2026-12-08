@@ -18,10 +18,10 @@ Screenshots from x-shell on macOS with sample sessions. Select either image belo
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.9/x-shell_1.0.9_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.0.9/x-shell_1.0.9_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.0.9/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -38,6 +38,8 @@ Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/downlo
 | Tab actions | Right-click a tab to duplicate the session or close the current tab, tabs to its left or right, or all tabs. Destructive session and group actions ask for confirmation. |
 | Appearance and language | Choose light, dark, or system theme, customize the accent color, and use a local background image. With an image selected, the slider controls background transparency. Without an image, it adjusts the background from black to white. The app includes 32 interface languages. Remote shell output and typed commands keep their original text. |
 | Terminal preferences | Set fonts, cursor style, input and output text colors, and scrollback. Highlight keywords regardless of case, with defaults for `success`, `error`, and `warning`. Shortcuts are customizable in Settings. |
+
+Hold the left mouse button and drag a group header or session to reorder it. Drop a session on another group header to move it there, or next to a session to choose its position. For a session in several groups, the move changes the source membership and preserves the others. To move it to the root, first remove its other memberships. x-shell saves manual positions across restarts. In **Settings → Session ordering**, select a rule to reapply sorting. By default, groups are ordered from oldest to newest and sessions by name from A to Z.
 
 Open a new connection with **⌘T** on macOS or **Ctrl+T** on Windows. Open a local terminal with **⌘⇧T** or **Ctrl+Shift+T**.
 
@@ -108,7 +110,7 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 
 ## In-app updates
 
-Version 1.0.9 fixes unreadable quick commands when the shell displays inserted text in reverse video. [v1.0.9 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.9)
+Version 1.1.0 adds drag-and-drop ordering in the session sidebar and detects silent SSH disconnects sooner. [v1.1.0 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.0)
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. In **Settings → Software update**, use **Check for updates** again at any time before installation to refresh the available version. **Download and install** upgrades directly to the version shown, displays progress, and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 

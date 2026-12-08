@@ -69,6 +69,7 @@ export const api: API = {
   },
   createGroup: name => invoke('create_group', { name }),
   deleteGroup: name => invoke('delete_group', { name }),
+  moveSidebar: movement => invoke('move_sidebar', { movement }),
   saveProfile: (profile, commands) => invoke('save_profile', { profile, commands }),
   deleteProfile: id => invoke('delete_profile', { id }),
   vncPassword: id => invoke('vnc_password', { id }),

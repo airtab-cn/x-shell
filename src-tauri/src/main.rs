@@ -21,7 +21,8 @@ use std::{
 };
 use storage::{
     clean_secret, error, AuthMode, Background, ImportedSessions, Profile, ProfileDraft, Protocol,
-    QuickCommand, Result, Settings, Snapshot, Store, WindowCloseAction,
+    QuickCommand, Result, Settings, SidebarMove, SidebarMoveResult, Snapshot, Store,
+    WindowCloseAction,
 };
 use tauri::{
     ipc::{Channel, InvokeBody, Request, Response},
@@ -202,6 +203,11 @@ fn create_group(state: State<'_, Workspace>, name: String) -> Result<String> {
 #[tauri::command]
 fn delete_group(state: State<'_, Workspace>, name: String) -> Result<()> {
     state.store().delete_group(&name)
+}
+
+#[tauri::command]
+fn move_sidebar(state: State<'_, Workspace>, movement: SidebarMove) -> Result<SidebarMoveResult> {
+    state.store().move_sidebar(movement)
 }
 
 #[tauri::command]
@@ -805,6 +811,7 @@ fn main() {
             save_profile,
             create_group,
             delete_group,
+            move_sidebar,
             vnc_password,
             delete_profile,
             export_sessions,

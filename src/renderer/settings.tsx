@@ -1,19 +1,20 @@
 import { languageNames, useTranslation } from './i18n';
 import { useEffect, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { ArrowDownToLine, ArrowLeftRight, ExternalLink, ImagePlus, Keyboard, Palette, Plus, ShieldCheck, Sparkles, Terminal, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeftRight, ExternalLink, ImagePlus, Keyboard, ListOrdered, Palette, Plus, ShieldCheck, Sparkles, Terminal, Trash2 } from 'lucide-react';
 import { version } from '../../package.json';
 import { api, errorText } from './api';
 import { Modal } from './forms';
 import { SettingsSelect } from './settings-select';
 import { defaults, terminalForeground } from '../shared/model';
-import type { Background, HighlightRule, Profile, SelectedBackup, Settings, TrustedHost } from '../shared/model';
+import type { Background, HighlightRule, Profile, SelectedBackup, Settings, SidebarSort, TrustedHost } from '../shared/model';
 import { formatShortcut, pressedShortcut, shortcutActions, shortcutBinding, shortcutLabels } from '../shared/shortcuts';
 import type { ShortcutAction, Shortcuts } from '../shared/shortcuts';
 import type { useUpdater } from './updater';
 
 const sections = {
   appearance: { label: '外观', icon: Palette },
+  sorting: { label: '会话排序', icon: ListOrdered },
   terminal: { label: '终端', icon: Terminal },
   highlights: { label: '关键词高亮', icon: Sparkles },
   keys: { label: '快捷键', icon: Keyboard },
@@ -27,6 +28,13 @@ type UpdateSettings = (value: Partial<Settings>) => void;
 const languageOptions = (Object.keys(languageNames) as Settings['language'][]).map(value => ({
   value, label: languageNames[value], lang: value,
 }));
+
+const sortOptions: { value: SidebarSort; label: string }[] = [
+  { value: 'createdAsc', label: '创建时间升序' },
+  { value: 'createdDesc', label: '创建时间降序' },
+  { value: 'nameAsc', label: '名称升序' },
+  { value: 'nameDesc', label: '名称降序' },
+];
 
 function BackgroundSetting({ background, settings, update, change }:
   { background: Background | null; settings: Settings; update(value: Partial<Settings>): void; change(action: 'choose' | 'remove'): Promise<void> }) {
@@ -97,6 +105,17 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
         </div>
         <h3>{t("窗口背景")}</h3>
         <BackgroundSetting {...{ background, settings, update, change }} />
+      </>}
+      {section === 'sorting' && <>
+        <p className="muted">{t('拖动会保存手动顺序。选择规则会重新排序。')}</p>
+        <div className="settings-group">
+          <SettingsSelect label={t('分组排序')} value={settings.groupSort} reapply
+            options={sortOptions.map(({ value, label }) => ({ value, label: t(label) }))}
+            onChange={groupSort => update({ groupSort })} />
+          <SettingsSelect label={t('分组内会话排序')} value={settings.sessionSort} reapply
+            options={sortOptions.map(({ value, label }) => ({ value, label: t(label) }))}
+            onChange={sessionSort => update({ sessionSort })} />
+        </div>
       </>}
       {section === 'terminal' && <>
         <div className="settings-group">

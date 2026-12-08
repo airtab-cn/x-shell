@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.0.9/x-shell_1.0.9_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.0.9/x-shell_1.0.9_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.0.9/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -38,6 +38,8 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 | 标签操作 | 右键标签可复制会话，或按实际情况关闭当前、左侧、右侧或全部会话。删除会话或分组、关闭连接前会要求确认。 |
 | 外观与语言 | 支持深色、浅色、跟随系统、自定义主题色和背景图片。选中图片时，滑块调节窗口背景透明度。无图片时，滑块让背景从黑色过渡到白色。界面支持 32 种语言，服务器输出和手动输入的命令保留原文。 |
 | 终端设置 | 可调整字体、光标、输入与输出颜色、回看行数和快捷键。可自定义不区分大小写的关键词高亮，默认规则包含 `success`、`error` 和 `warning`。 |
+
+按住鼠标左键拖动分组或会话即可调整顺序。将会话拖到其他分组标题可移动到该组，拖到组内某一行附近可指定位置。同一会话属于多个分组时，移动只改变拖起的分组归属。移到根目录前，需要先移除其他分组归属。手动顺序会跨重启保存。在「设置 → 会话排序」选择规则可重新排序。默认分组按创建时间升序，组内会话按名称升序。
 
 macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘⇧T**，Windows 按 **Ctrl+Shift+T** 打开本地终端。
 
@@ -108,7 +110,7 @@ flowchart TD
 
 ## 应用内更新
 
-v1.0.9 修复了 Shell 反显快捷命令时文字和背景同色的问题。[v1.0.9 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.0.9)
+v1.1.0 支持拖动左侧会话与分组，并加快 SSH 静默断线的检测。[v1.1.0 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.0)
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标。在「设置 → 软件更新」中，发现新版本后仍可点击「检查更新」刷新可用版本。点击「下载并安装」会直接升级到页面显示的版本，下载时会显示进度，安装前会校验发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 
