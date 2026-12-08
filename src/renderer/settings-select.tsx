@@ -8,8 +8,8 @@ interface Option<Value> {
   lang?: string;
 }
 
-export function SettingsSelect<Value extends string | number>({ label, value, options, onChange }:
-  { label: string; value: Value; options: Option<Value>[]; onChange(value: Value): void }) {
+export function SettingsSelect<Value extends string | number>({ label, value, options, onChange, reapply }:
+  { label: string; value: Value; options: Option<Value>[]; onChange(value: Value): void; reapply?: boolean }) {
   const id = useId();
   const list = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState<number>();
@@ -28,7 +28,7 @@ export function SettingsSelect<Value extends string | number>({ label, value, op
 
   function choose(index: number) {
     setActive(undefined);
-    if (options[index].value !== value) onChange(options[index].value);
+    if (reapply || options[index].value !== value) onChange(options[index].value);
   }
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>) {

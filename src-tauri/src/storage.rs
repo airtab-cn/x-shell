@@ -180,9 +180,48 @@ pub enum WindowCloseAction {
     Quit,
 }
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum SidebarSort {
+    CreatedAsc,
+    CreatedDesc,
+    NameAsc,
+    NameDesc,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct SidebarOrder {
+    groups: Vec<String>,
+    sessions: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum SidebarMove {
+    Groups {
+        order: Vec<String>,
+    },
+    Session {
+        id: String,
+        from: String,
+        to: String,
+        order: Vec<String>,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SidebarMoveResult {
+    sidebar_order: SidebarOrder,
+    profile: Option<Profile>,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    group_sort: SidebarSort,
+    session_sort: SidebarSort,
+    sidebar_order: SidebarOrder,
     pub log_directory: Option<PathBuf>,
     pub window_close_action: WindowCloseAction,
     split_direction: String,
@@ -210,6 +249,9 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            group_sort: SidebarSort::CreatedAsc,
+            session_sort: SidebarSort::NameAsc,
+            sidebar_order: SidebarOrder::default(),
             log_directory: None,
             window_close_action: WindowCloseAction::default(),
             split_direction: "side".into(),
@@ -261,6 +303,14 @@ impl Settings {
     }
 
     fn patch(&mut self, patch: Value) {
+        if let Ok(sort) = SidebarSort::deserialize(&patch["groupSort"]) {
+            self.group_sort = sort;
+            self.sidebar_order.groups.clear();
+        }
+        if let Ok(sort) = SidebarSort::deserialize(&patch["sessionSort"]) {
+            self.session_sort = sort;
+            self.sidebar_order.sessions.clear();
+        }
         if let Ok(action) = WindowCloseAction::deserialize(&patch["windowCloseAction"]) {
             self.window_close_action = action;
         }
@@ -745,6 +795,7 @@ impl Store {
     }
 
     pub fn delete_group(&mut self, name: &str) -> Result<()> {
+        let mut settings = self.settings(None)?;
         let tx = self.db.transaction().map_err(error)?;
         let affected = {
             let mut query = tx
@@ -775,7 +826,81 @@ impl Store {
         }
         tx.execute("DELETE FROM session_groups WHERE name=?1", [name])
             .map_err(error)?;
+        settings.sidebar_order.groups.retain(|group| group != name);
+        settings.sidebar_order.sessions.remove(name);
+        Self::write_settings(&tx, &settings)?;
         tx.commit().map_err(error)
+    }
+
+    pub fn move_sidebar(&mut self, movement: SidebarMove) -> Result<SidebarMoveResult> {
+        let mut settings = self.settings(None)?;
+        let mut changed_profile = None;
+        match movement {
+            SidebarMove::Groups { order } => settings.sidebar_order.groups = order,
+            SidebarMove::Session {
+                id,
+                from,
+                to,
+                order,
+            } => {
+                let (mut profile, secret) = self.profile(&id)?.ok_or("找不到该服务器会话")?;
+                let mut groups = profile.memberships().to_vec();
+                let source_matches = if from.is_empty() {
+                    groups.is_empty()
+                } else {
+                    groups.contains(&from)
+                };
+                if !source_matches {
+                    return Err("会话分组已更改，请重试".into());
+                }
+                if from != to {
+                    groups.retain(|group| group != &from);
+                    if to.is_empty() {
+                        if !groups.is_empty() {
+                            return Err("请先移除其他分组，再将此会话移到根目录。".into());
+                        }
+                    } else {
+                        let exists = self
+                            .db
+                            .query_row(
+                                "SELECT EXISTS(SELECT 1 FROM session_groups WHERE name=?1)",
+                                [&to],
+                                |row| row.get::<_, bool>(0),
+                            )
+                            .map_err(error)?;
+                        if !exists {
+                            return Err("会话分组已更改，请重试".into());
+                        }
+                        if !groups.contains(&to) {
+                            groups.push(to.clone());
+                        }
+                    }
+                    if let Some(source) = settings.sidebar_order.sessions.get_mut(&from) {
+                        source.retain(|key| key != &id);
+                    }
+                    profile.set_groups(groups);
+                    changed_profile = Some((profile, !secret.is_empty()));
+                }
+                settings.sidebar_order.sessions.insert(to, order);
+            }
+        }
+        let tx = self.db.transaction().map_err(error)?;
+        if let Some((profile, _)) = &changed_profile {
+            tx.execute(
+                "UPDATE profiles SET config=?1 WHERE id=?2",
+                params![encode(profile)?, profile.id],
+            )
+            .map_err(error)?;
+        }
+        Self::write_settings(&tx, &settings)?;
+        tx.commit().map_err(error)?;
+        Ok(SidebarMoveResult {
+            sidebar_order: settings.sidebar_order,
+            profile: changed_profile.map(|(mut profile, has_secret)| {
+                profile.has_secret = has_secret;
+                profile
+            }),
+        })
     }
 
     pub fn profile(&self, id: &str) -> Result<Option<(Profile, String)>> {
@@ -985,10 +1110,15 @@ impl Store {
         let mut settings: Settings = row.map(|s| decode(&s)).transpose()?.unwrap_or_default();
         if let Some(patch) = patch {
             settings.patch(patch);
-            self.db.execute("INSERT INTO settings VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
-                [encode(&settings)?]).map_err(error)?;
+            Self::write_settings(&self.db, &settings)?;
         }
         Ok(settings)
+    }
+
+    fn write_settings(db: &Connection, settings: &Settings) -> Result<()> {
+        db.execute("INSERT INTO settings VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET config=excluded.config",
+            [encode(settings)?]).map_err(error)?;
+        Ok(())
     }
 
     fn host(row: &rusqlite::Row<'_>) -> rusqlite::Result<HostKey> {
@@ -1109,6 +1239,68 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sidebar_moves_preserve_memberships_and_reapplying_rules_clears_manual_order() {
+        let folder = std::env::temp_dir().join(format!("x-shell-sidebar-{}", Uuid::new_v4()));
+        let mut store = Store::open(&folder).unwrap();
+        let before = store.snapshot().unwrap().settings;
+        assert!(matches!(before.group_sort, SidebarSort::CreatedAsc));
+        assert!(matches!(before.session_sort, SidebarSort::NameAsc));
+        store.create_group("B").unwrap();
+        let draft = decode(r#"{"id":"example","name":"Server","groups":["A","C"],"host":"localhost","port":22,
+            "user":"tester","auth":"password","keyPath":"","keepAlive":true,"secret":"saved-password","remember":true}"#).unwrap();
+        store.save_profile(draft, vec![]).unwrap();
+        store
+            .move_sidebar(SidebarMove::Groups {
+                order: vec!["C".into(), "A".into(), "B".into()],
+            })
+            .unwrap();
+        let movement = |from: &str, to: &str| SidebarMove::Session {
+            id: "example".into(),
+            from: from.into(),
+            to: to.into(),
+            order: vec!["example".into()],
+        };
+        let moved = store
+            .move_sidebar(movement("A", "B"))
+            .unwrap()
+            .profile
+            .unwrap();
+        assert_eq!(moved.memberships(), ["C", "B"]);
+        assert!(moved.has_secret);
+        assert!(store.move_sidebar(movement("A", "C")).is_err());
+        assert!(store.move_sidebar(movement("B", "")).is_err());
+        assert!(store.move_sidebar(movement("B", "Missing")).is_err());
+        drop(store);
+
+        let mut store = Store::open(&folder).unwrap();
+        let snapshot = store.snapshot().unwrap();
+        assert_eq!(snapshot.groups, ["B", "A", "C"]);
+        assert_eq!(snapshot.settings.sidebar_order.groups, ["C", "A", "B"]);
+        assert_eq!(snapshot.settings.sidebar_order.sessions["B"], ["example"]);
+        let (profile, password) = store.profile("example").unwrap().unwrap();
+        assert_eq!(profile.memberships(), ["C", "B"]);
+        assert_eq!(password, "saved-password");
+        let applied = store
+            .settings(Some(serde_json::json!({"groupSort":"createdAsc"})))
+            .unwrap();
+        assert!(applied.sidebar_order.groups.is_empty());
+        assert_eq!(applied.sidebar_order.sessions["B"], ["example"]);
+        let applied = store
+            .settings(Some(serde_json::json!({"sessionSort":"nameAsc"})))
+            .unwrap();
+        assert!(applied.sidebar_order.sessions.is_empty());
+        store.move_sidebar(movement("B", "C")).unwrap();
+        let root = store
+            .move_sidebar(movement("C", ""))
+            .unwrap()
+            .profile
+            .unwrap();
+        assert!(root.memberships().is_empty());
+        drop(store);
+        fs::remove_dir_all(folder).unwrap();
+    }
 
     #[test]
     fn deleting_a_group_preserves_profiles_and_only_ssh_passwords_are_exported() {

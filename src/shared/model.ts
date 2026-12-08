@@ -40,6 +40,9 @@ export interface QuickCommand {
 
 export interface Settings {
   language: Language;
+  groupSort: SidebarSort;
+  sessionSort: SidebarSort;
+  sidebarOrder: SidebarOrder;
   windowCloseAction: 'minimize' | 'quit';
   splitDirection: 'side' | 'stack';
   splitSideCount: number;
@@ -67,8 +70,16 @@ export interface HighlightRule {
   color: string;
 }
 
+export type SidebarSort = 'createdAsc' | 'createdDesc' | 'nameAsc' | 'nameDesc';
+export type SidebarOrder = { groups: string[]; sessions: Record<string, string[]> };
+export type SidebarMove = { kind: 'groups'; order: string[] }
+  | { kind: 'session'; id: string; from: string; to: string; order: string[] };
+
 export const defaults: Settings = {
   language: 'zh-Hans',
+  groupSort: 'createdAsc',
+  sessionSort: 'nameAsc',
+  sidebarOrder: { groups: [], sessions: {} },
   windowCloseAction: 'minimize',
   splitDirection: 'side',
   splitSideCount: 2,
@@ -143,6 +154,7 @@ export interface API {
   snapshot(): Promise<Snapshot>;
   createGroup(name: string): Promise<string>;
   deleteGroup(name: string): Promise<void>;
+  moveSidebar(movement: SidebarMove): Promise<{ sidebarOrder: SidebarOrder; profile: Profile | null }>;
   saveProfile(profile: ProfileDraft, commands?: QuickCommand[]): Promise<Profile>;
   deleteProfile(id: string): Promise<void>;
   vncPassword(id: string): Promise<string | null>;

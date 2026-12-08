@@ -1,5 +1,5 @@
 import { TranslationContext, useLocale, useTranslation } from './i18n';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -10,6 +10,7 @@ import { api, errorText } from './api';
 import { version } from '../../package.json';
 import { accentForeground, defaults, isRm } from '../shared/model';
 import type { AppEvent, Background, Connection, Profile, ProfileDraft, Protocol, QuickCommand, Settings, SessionState, TitlebarMode, TrustDecision } from '../shared/model';
+import type { SidebarMove } from '../shared/model';
 import { shortcutAction } from '../shared/shortcuts';
 import { CommandForm, ConnectionForm, ContextMenu, DeleteForm, GroupForm, Modal, protocolIcons, SecretForm, TrustForm } from './forms';
 import { SettingsPanel } from './settings';
@@ -19,6 +20,8 @@ import { isTerminal, paneName, paneScope } from './panes';
 import { SftpPane } from './remote-pane';
 import type { Pane, Surface } from './panes';
 import { useUpdater } from './updater';
+import { insertSidebarItem, orderSidebar } from './sidebar-order';
+import { useSidebarDrag } from './sidebar-drag';
 import '@xterm/xterm/css/xterm.css';
 import './style.css';
 
@@ -83,6 +86,9 @@ function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settingsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pendingSettings = useRef<Partial<Settings>>({});
+  const savingOrder = useRef(false);
+  const sidebar = useMemo(() => orderSidebar(groups, profiles, settings),
+    [groups, profiles, settings.groupSort, settings.sessionSort, settings.sidebarOrder, settings.language]);
   const focused = tabs.find(pane => pane.id === active);
   const splitVisible = split && tabs.length > 1;
   const connectedShells = tabs.filter(pane => pane.state === 'ready' && isTerminal(pane)).length;
@@ -371,6 +377,10 @@ function App() {
     setProfiles(current => current.map(profile => profile.groups.includes(group)
       ? { ...profile, groups: profile.groups.filter(name => name !== group) }
       : profile));
+    setSettings(current => ({ ...current, sidebarOrder: {
+      groups: current.sidebarOrder.groups.filter(name => name !== group),
+      sessions: Object.fromEntries(Object.entries(current.sidebarOrder.sessions).filter(([name]) => name !== group)),
+    } }));
     setSelectedEntry(entry => entry?.group === group ? undefined : entry);
     setFolders(current => current.filter(name => name !== group && name !== ''));
     setFind('');
@@ -385,6 +395,14 @@ function App() {
   }
 
   function updateSettings(patch: Partial<Settings>) {
+    if (patch.groupSort || patch.sessionSort) {
+      if (savingOrder.current) return;
+      savingOrder.current = true;
+      void api.settings(patch).then(({ groupSort, sessionSort, sidebarOrder }) => {
+        setSettings(value => ({ ...value, groupSort, sessionSort, sidebarOrder }));
+      }).catch(report).finally(() => { savingOrder.current = false; });
+      return;
+    }
     setSettings(value => ({ ...value, ...patch }));
     if (!('fontSize' in patch)) {
       void api.settings(patch).catch(report);
@@ -432,19 +450,39 @@ function App() {
     handle.addEventListener('lostpointercapture', finish);
   }
 
-  const filter = find.trim().toLowerCase();
-  const grouped = new Map<string, Profile[]>();
-  for (const profile of profiles) {
-    const matches = [profile.name, profile.host].some(part => part.toLowerCase().includes(filter));
-    for (const group of profile.groups.length ? profile.groups : ['']) {
-      if (!matches && !group.toLowerCase().includes(filter)) continue;
-      const members = grouped.get(group);
-      if (members) members.push(profile);
-      else grouped.set(group, [profile]);
-    }
+  async function commitSidebarMove(movement: SidebarMove) {
+    if (savingOrder.current) return;
+    savingOrder.current = true;
+    try {
+      const { sidebarOrder, profile } = await api.moveSidebar(movement);
+      setSettings(current => ({ ...current, sidebarOrder }));
+      if (profile && movement.kind === 'session') {
+        setProfiles(current => current.map(item => item.id === profile.id ? profile : item));
+        setFolders(current => current.filter(group => group !== movement.to));
+        setSelectedEntry({ profileId: profile.id, group: movement.to });
+      }
+    } catch (error) { report(error); }
+    finally { savingOrder.current = false; }
   }
-  const visibleGroups = groups.filter(group => group.toLowerCase().includes(filter) || grouped.has(group));
-  if (grouped.has('')) visibleGroups.push('');
+
+  const sidebarDrag = useSidebarDrag(loaded, (source, target) => {
+    if (source.id === undefined) {
+      const order = insertSidebarItem(sidebar.groups, source.group, target.group, target.after);
+      if (order !== sidebar.groups) void commitSidebarMove({ kind: 'groups', order });
+      return;
+    }
+    const targetIds = sidebar.sessions.get(target.group)?.map(profile => profile.id) ?? [];
+    const order = insertSidebarItem(targetIds, source.id, target.id, target.after);
+    if (order !== targetIds || source.group !== target.group) {
+      void commitSidebarMove({ kind: 'session', id: source.id, from: source.group, to: target.group, order });
+    }
+  });
+  const filter = find.trim().toLowerCase();
+  const visibleGroups = [...sidebar.sessions].flatMap(([group, profiles]) => {
+    if (!filter || (group && group.toLowerCase().includes(filter))) return [{ group, profiles }];
+    const matches = profiles.filter(profile => [profile.name, profile.host].some(part => part.toLowerCase().includes(filter)));
+    return matches.length ? [{ group, profiles: matches }] : [];
+  });
   const availableFile = tabs.find(pane => (splitVisible || pane.id === active) && pane.run === file && pane.state === 'ready')?.run;
   const currentTrust = trust[0];
 
@@ -478,12 +516,12 @@ function App() {
           {tabs.some(pane => pane.state === 'ready' && pane.connection.kind !== 'local') && <i />}</button>
           : <>
             <label className="search-box"><Search size={16} /><input value={find} aria-label={t("搜索会话")} placeholder={t("搜索会话")} onChange={event => setFind(event.target.value)} /></label>
-            <div className="session-tree">
-              {visibleGroups.map(group => {
+            <div className="session-tree" {...sidebarDrag}>
+              {visibleGroups.map(({ group, profiles }) => {
                 const name = group || t('根目录');
                 const expanded = !folders.includes(group) || Boolean(filter);
                 const addSession = t('在「{0}」中添加会话', name);
-                return <section key={group}>
+                return <section key={group} data-sidebar-group={group}>
                   <div className="group-header">
                     <button className="group-row" aria-expanded={expanded}
                       onClick={() => setFolders(list => list.includes(group) ? list.filter(item => item !== group) : [...list, group])}>
@@ -494,12 +532,12 @@ function App() {
                     {group && <button className="icon-button tree-delete" aria-label={t('删除「{0}」', name)} title={t('删除分组')}
                       onClick={() => setDialog({ kind: 'removeGroup', group })}><Trash2 /></button>}
                   </div>
-                  {expanded && grouped.get(group)?.map(profile => {
+                  {expanded && profiles.map(profile => {
                     const connected = tabs.some(pane => paneScope(pane) === profile.id && pane.state === 'ready');
                     const ProtocolIcon = protocolIcons[profile.protocol];
                     const selected = selectedEntry?.profileId === profile.id && selectedEntry.group === group;
                     const select = () => { if (!selected) setSelectedEntry({ profileId: profile.id, group }); };
-                    return <div className="session-entry" key={profile.id}>
+                    return <div className="session-entry" key={profile.id} data-sidebar-session={profile.id}>
                       <button className={`session-row ${selected ? 'selected' : ''}`}
                         title={`${profile.protocol.toUpperCase()} · ${profile.user ? profile.user + '@' : ''}${profile.host}:${profile.port}`} aria-pressed={selected}
                         onClick={select}

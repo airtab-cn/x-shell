@@ -175,7 +175,6 @@ mod ssh {
     };
     use std::{
         collections::HashMap,
-        net::Shutdown,
         path::PathBuf,
         process::Stdio,
         sync::atomic::{AtomicBool, Ordering},
@@ -295,6 +294,15 @@ mod ssh {
     #[tokio::test]
     async fn ssh_reconnects_after_network_loss_without_replaying_input_or_reopening_an_exited_shell(
     ) {
+        reconnects_after_silent_network_loss(false).await;
+    }
+
+    #[tokio::test]
+    async fn ssh_keepalive_detects_idle_network_loss_without_input() {
+        reconnects_after_silent_network_loss(true).await;
+    }
+
+    async fn reconnects_after_silent_network_loss(keep_alive: bool) {
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
             .await
             .unwrap();
@@ -314,9 +322,17 @@ mod ssh {
                     let _ = attempted.send(());
                     continue;
                 }
-                let stream = stream.into_std().unwrap();
-                let _ = streams.send(stream.try_clone().unwrap());
-                let stream = tokio::net::TcpStream::from_std(stream).unwrap();
+                let (mut relay, backend) = tokio::io::duplex(64 * 1024);
+                let (pause, paused) = tokio::sync::oneshot::channel();
+                let proxy = tokio::spawn(async move {
+                    let mut stream = stream;
+                    tokio::select! {
+                        biased;
+                        Ok(()) = paused => std::future::pending::<()>().await,
+                        _ = tokio::io::copy_bidirectional(&mut stream, &mut relay) => (),
+                    }
+                });
+                let _ = streams.send((pause, proxy));
                 let cfg = cfg.clone();
                 let handler = Server {
                     remote: PathBuf::new(),
@@ -324,7 +340,7 @@ mod ssh {
                     channels: HashMap::new(),
                 };
                 tokio::spawn(async move {
-                    if let Ok(session) = server::run_stream(cfg, stream, handler).await {
+                    if let Ok(session) = server::run_stream(cfg, backend, handler).await {
                         let _ = session.await;
                     }
                 });
@@ -339,7 +355,7 @@ mod ssh {
                 port,
                 user: "local-test".into(),
                 auth: Auth::Password("example".into()),
-                keep_alive: true,
+                keep_alive,
                 previous: None,
             }),
         );
@@ -364,11 +380,27 @@ mod ssh {
                 ..
             }
         ));
-        let socket = sockets.recv().await.unwrap();
+        let (pause, old_proxy) = sockets.recv().await.unwrap();
+        if !keep_alive {
+            tokio::time::sleep(Duration::from_millis(3200)).await;
+            sessions
+                .input(vec![("roaming".into(), "before-outage".into())])
+                .unwrap();
+            seen(&mut output, "before-outage").await;
+        }
         unavailable.store(true, Ordering::Relaxed);
-        socket.shutdown(Shutdown::Both).unwrap();
+        pause.send(()).unwrap();
+        if !keep_alive {
+            sessions
+                .input_with_source(vec![("roaming".into(), "\r".into(), true, Some(1))])
+                .unwrap();
+        }
+        let deadline = Duration::from_secs(if keep_alive { 18 } else { 7 });
         assert!(matches!(
-            event(&mut events).await,
+            timeout(deadline, events.recv())
+                .await
+                .expect("SSH should detect a silent transport before TCP closes")
+                .unwrap(),
             Event::State {
                 state: "reconnecting",
                 ..
@@ -423,6 +455,7 @@ mod ssh {
         assert!(timeout(Duration::from_millis(1200), sockets.recv())
             .await
             .is_err());
+        old_proxy.abort();
         server.abort();
     }
 

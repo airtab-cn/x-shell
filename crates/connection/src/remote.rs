@@ -8,7 +8,10 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use tokio::sync::{mpsc, watch};
+use tokio::{
+    sync::{mpsc, watch},
+    time::Instant,
+};
 
 pub(crate) type Connection = client::Handle<Verifier>;
 type KnownHost = Arc<Mutex<Option<HostKey>>>;
@@ -16,6 +19,8 @@ type Transport = watch::Receiver<Option<bool>>;
 
 const SSH_CLOSED: &str = "SSH 连接已结束";
 const RETRY_DELAYS: [u64; 6] = [1, 2, 4, 8, 15, 30];
+const INPUT_PROBE_IDLE: Duration = Duration::from_secs(3);
+const INPUT_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct ConnectFailure {
     message: String,
@@ -107,13 +112,17 @@ async fn connect(
     target: &SshTarget,
     known_host: KnownHost,
     disconnected: watch::Sender<Option<bool>>,
+    terminal: bool,
 ) -> std::result::Result<Connection, ConnectFailure> {
+    let (keepalive_interval, keepalive_max) = if terminal { (5, 2) } else { (15, 3) };
     let config = client::Config {
         window_size: 256 * 1024,
         maximum_packet_size: 32 * 1024,
         channel_buffer_size: 16,
-        keepalive_interval: target.keep_alive.then_some(Duration::from_secs(15)),
-        keepalive_max: 3,
+        keepalive_interval: target
+            .keep_alive
+            .then_some(Duration::from_secs(keepalive_interval)),
+        keepalive_max,
         ..Default::default()
     };
     let handler = Verifier {
@@ -189,7 +198,13 @@ pub async fn run(
         let connected = async {
             let handle = tokio::time::timeout(
                 timeout,
-                connect(entry.clone(), &target, known_host.clone(), disconnected),
+                connect(
+                    entry.clone(),
+                    &target,
+                    known_host.clone(),
+                    disconnected,
+                    true,
+                ),
             )
             .await
             .map_err(|_| ConnectFailure::timeout())??;
@@ -227,22 +242,26 @@ pub async fn run(
             generation: Some(generation),
         });
 
-        let result = run_shell(&entry, channel, receiver, &mut size, transport).await;
+        let result = run_shell(&entry, &handle, channel, receiver, &mut size, transport).await;
         entry.remote.lock().unwrap().take();
         {
             let mut files = entry.file_scope.lock().unwrap();
             files.cancelled.cancel();
             *files = Arc::default();
         }
+        let retry = result.as_ref().is_ok_and(|retry| *retry) && !entry.cancelled.is_cancelled();
+        if retry {
+            entry.state("reconnecting", None);
+        }
         let _ = tokio::time::timeout(
             Duration::from_secs(1),
             handle.disconnect(Disconnect::ByApplication, "", "en"),
         )
         .await;
-        if !result? || entry.cancelled.is_cancelled() {
+        result?;
+        if !retry || entry.cancelled.is_cancelled() {
             break;
         }
-        entry.state("reconnecting", None);
         attempt = 1;
     }
     Ok(SSH_CLOSED.into())
@@ -286,12 +305,14 @@ async fn open_shell(
 
 async fn run_shell(
     entry: &Entry,
+    handle: &Connection,
     channel: russh::Channel<client::Msg>,
     mut input: mpsc::Receiver<Vec<u8>>,
     size: &mut watch::Receiver<Size>,
     mut transport: Transport,
 ) -> Result<bool> {
     let (mut reader, writer) = channel.split();
+    let last_response = Mutex::new(Instant::now());
     let lost = async {
         let _ = transport.changed().await;
         transport.borrow().unwrap_or(true)
@@ -300,6 +321,7 @@ async fn run_shell(
 
     let read = async {
         while let Some(message) = reader.wait().await {
+            *last_response.lock().unwrap() = Instant::now();
             match message {
                 ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
                     entry.send_output(&data).await?
@@ -314,11 +336,21 @@ async fn run_shell(
         loop {
             tokio::select! {
                 data = input.recv() => {
-                    let Some(data) = data else { return Ok(()); };
+                    let Some(data) = data else { return Ok(false); };
+                    // TCP can keep accepting writes after a network switch. Verify the SSH link
+                    // before submitting a command or resuming input after an idle period.
+                    let idle = last_response.lock().unwrap().elapsed() >= INPUT_PROBE_IDLE;
+                    if idle || matches!(data.as_slice(), b"\r" | b"\n") {
+                        match tokio::time::timeout(INPUT_PROBE_TIMEOUT, handle.send_ping()).await {
+                            Ok(result) => result.map_err(error)?,
+                            Err(_) => return Ok(true),
+                        }
+                        *last_response.lock().unwrap() = Instant::now();
+                    }
                     writer.data_bytes(data).await.map_err(error)?;
                 }
                 value = size.changed() => {
-                    if value.is_err() { return Ok(()); }
+                    if value.is_err() { return Ok(false); }
                     let size = *size.borrow_and_update();
                     writer.window_change(size.cols.into(), size.rows.into(), 0, 0).await.map_err(error)?;
                 }
@@ -338,7 +370,7 @@ async fn run_shell(
         retry = &mut lost => Ok(retry),
         result = write => {
             match result {
-                Ok(()) => Ok(false),
+                Ok(retry) => Ok(retry),
                 Err(failure) => match tokio::time::timeout(Duration::from_millis(250), lost).await {
                     Ok(retry) => Ok(retry),
                     Err(_) => Err(failure),
@@ -353,7 +385,7 @@ pub async fn run_files(entry: Arc<Entry>, mut target: SshTarget) -> Result<Strin
     let (disconnected, mut transport) = watch::channel(None);
     let connection = tokio::select! {
         _ = entry.cancelled.cancelled() => return Ok("SFTP 连接已关闭".into()),
-        result = tokio::time::timeout(Duration::from_secs(75), connect(entry.clone(), &target, known_host, disconnected)) =>
+        result = tokio::time::timeout(Duration::from_secs(75), connect(entry.clone(), &target, known_host, disconnected, false)) =>
             Arc::new(result.map_err(|_| "SFTP 连接超时".to_string())?.map_err(|failure| failure.message)?),
     };
     *entry.remote.lock().unwrap() = Some(connection.clone());
