@@ -176,7 +176,7 @@ export interface API {
   resize(id: string, cols: number, rows: number): void;
   ack(id: string, size: number): void;
   trust(id: string, challenge: string, decision: TrustDecision): void;
-  copy(text: string): void;
+  copy(text: string): Promise<void>;
   paste(): Promise<string>;
   sftpList(id: string, path: string): Promise<RemoteDirectory>;
   sftpTransfer(id: string, direction: 'upload' | 'download', path: string): Promise<void>;

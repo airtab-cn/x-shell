@@ -5,7 +5,7 @@ import { Terminal } from '@xterm/xterm';
 import type { IDisposable, ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
-import { FolderOpen, Search, X, RotateCw, ChevronDown, ChevronUp, Plus, Zap, Trash2, Copy, Save } from 'lucide-react';
+import { FolderOpen, Search, X, RotateCw, ChevronDown, ChevronUp, Plus, Zap, Trash2, Copy, Save, Braces } from 'lucide-react';
 import { api, errorText } from './api';
 import { isRm, terminalForeground } from '../shared/model';
 import type { QuickCommand, Settings } from '../shared/model';
@@ -54,6 +54,8 @@ interface Props {
   onReconnect(): void;
   onClose(): void;
   onFiles(): void;
+  jsonOpen: boolean;
+  onJson(): void;
   onNewCommand(): void;
   onCommand(command: QuickCommand): void;
   onCommandMenu(command: QuickCommand, x: number, y: number): void;
@@ -123,9 +125,12 @@ export function TerminalPane(props: Props) {
         if (termRef.current === term) latest.current.onPaste(text);
       }).catch(error => latest.current.onClipboardError(error));
     };
+    const copySelection = () => {
+      if (term.hasSelection()) void api.copy(term.getSelection()).catch(error => latest.current.onClipboardError(error));
+    };
     const copyOnDoubleClick = (event: MouseEvent) => {
       if (event.button === 0 && latest.current.settings.doubleClickCopy &&
-        term.modes.mouseTrackingMode === 'none' && term.hasSelection()) api.copy(term.getSelection());
+        term.modes.mouseTrackingMode === 'none') copySelection();
     };
     const pasteOnRightClick = (event: MouseEvent) => {
       if (event.button !== 2 || !latest.current.settings.rightClickPaste ||
@@ -143,7 +148,7 @@ export function TerminalPane(props: Props) {
       const action = shortcutAction(event, latest.current.settings.shortcuts, api.platform);
       if (action === 'copy') {
         event.preventDefault();
-        if (term.hasSelection()) api.copy(term.getSelection());
+        copySelection();
         return false;
       }
       if (action === 'paste') {
@@ -300,7 +305,13 @@ export function TerminalPane(props: Props) {
           <button className="icon-button" title={t("远程文件")} aria-label={t("远程文件")} onClick={props.onFiles}><FolderOpen /></button>}
         <button className="icon-button" title={t("在终端中查找")} aria-label={t("在终端中查找")} onClick={() => setSearch(!search)}><Search /></button>
         <button className="icon-button" title={t("复制选中内容")} aria-label={t("复制选中内容")}
-          onClick={() => { if (termRef.current?.hasSelection()) api.copy(termRef.current.getSelection()); }}><Copy /></button>
+          onClick={() => {
+            const term = termRef.current;
+            if (term?.hasSelection()) void api.copy(term.getSelection()).catch(props.onClipboardError);
+          }}><Copy /></button>
+        <button className={`icon-button${props.jsonOpen ? ' on' : ''}`} title={t('格式化剪贴板中的 JSON')}
+          id={`json-trigger-${pane.id}`} aria-label={t('格式化剪贴板中的 JSON')} aria-expanded={props.jsonOpen}
+          aria-controls={props.jsonOpen ? 'json-inspector' : undefined} onClick={props.onJson}><Braces /></button>
         <button className="icon-button" title={t("关闭窗格")} aria-label={t("关闭窗格")} onClick={props.onClose}><X /></button>
       </div>
     </header>

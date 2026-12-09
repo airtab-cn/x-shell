@@ -156,9 +156,22 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .sync[aria-checked=true] i::after { left: 15px; background: var(--accent); }
 
 .workarea { min-width: 0; min-height: 0; display: flex; padding: 8px 8px 0; gap: 8px; }
+.workarea.with-json {
+  --json-min-width: 240px;
+  --json-divider-size: 10px;
+  --json-available: calc(100% - var(--json-divider-size));
+  --json-min: min(var(--json-min-width), calc(var(--json-available) / 2));
+  display: grid;
+  gap: 0;
+  direction: ltr;
+  grid-template-columns: minmax(0, 1fr) var(--json-divider-size) clamp(var(--json-min),
+    var(--json-drag-width, calc(var(--json-available) * var(--json-ratio))), calc(var(--json-available) - var(--json-min)));
+}
+html[dir=rtl] .workarea.with-json > :is(.workspaces, .json-inspector) { direction: rtl; }
 .workspaces { flex: 1; min-width: 0; min-height: 0; }
 .pane-grid { display: grid; height: 100%; min-width: 0; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .pane-grid.side { grid-template-columns: minmax(0, var(--split)) 6px minmax(0, 1fr); }
+.with-json .pane-grid.side { overflow: auto; grid-template-columns: minmax(195px, var(--split)) 6px minmax(195px, 1fr); }
 .pane-grid.stack { grid-template-rows: minmax(0, var(--split)) 6px minmax(0, 1fr); }
 .pane-grid.multi-pane { overflow: auto; gap: 6px; grid-template: repeat(var(--rows), minmax(170px, 1fr)) / repeat(var(--columns), minmax(195px, 1fr)); }
 .multi-pane.stack { grid-auto-flow: column; }
@@ -167,6 +180,40 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .side .divider { grid-area: 1 / 2; cursor: col-resize; }
 .stack .divider { grid-area: 2 / 1; cursor: row-resize; }
 .divider:hover, .divider:focus-visible { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.json-divider { display: grid; place-items: center; cursor: col-resize; }
+.json-divider::before { content: ''; height: 29px; width: 2px; background: var(--edge); border-radius: 1px; }
+.json-divider:is(:hover, :focus-visible)::before, [data-json-resizing] .json-divider::before { background: var(--accent); }
+[data-json-resizing] { cursor: col-resize; user-select: none; }
+
+.json-inspector {
+  --json-key: #a3c9f5;
+  --json-string: #a1d5b0;
+  --json-number: #e8b979;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--well);
+  overflow: hidden;
+}
+.light .json-inspector { --json-key: #285f94; --json-string: #286346; --json-number: #855710; }
+.json-head, .json-actions { display: flex; align-items: center; gap: 7px; padding: 7px 9px; border-bottom: 1px solid var(--edge-subtle); background: var(--panel); }
+.json-head { grid-row: 1; }
+.json-head > div { min-width: 0; display: grid; }
+.json-head > svg { color: var(--accent); }
+.json-head .icon-button { margin-inline-start: auto; flex: 0 0 auto; }
+.json-head small { color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.json-actions { grid-row: 2; justify-content: space-between; flex-wrap: wrap; }
+.json-actions .segmented button { padding-inline: 6px; font-size: 12px; }
+.json-code { grid-row: 3; min-height: 0; margin: 0; padding: 10px; overflow: auto; direction: ltr; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.json-key { color: var(--json-key); }
+.json-string { color: var(--json-string); }
+.json-number, .json-literal { color: var(--json-number); }
+.json-added { color: var(--amber); background: color-mix(in srgb, var(--amber) 20%, var(--well)); font-weight: 700; border-radius: 2px; }
+.json-status { grid-row: 4; padding: 7px 9px; border-top: 1px solid var(--edge-subtle); color: var(--muted); font-size: 12px; }
+.json-status.repaired { color: var(--amber); }
 
 .pane, .empty-terminal { position: relative; height: 100%; min-width: 0; min-height: 0; border: 1px solid var(--edge); border-radius: 8px; background: var(--well); box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 5%, transparent) inset; overflow: hidden; }
 .pane { display: grid; grid-template-rows: 47px minmax(0, 1fr) 43px; }
