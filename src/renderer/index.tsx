@@ -27,6 +27,7 @@ import './style.css';
 
 const TerminalPane = lazy(() => import('./terminal').then(module => ({ default: module.TerminalPane })));
 const VncPane = lazy(() => import('./vnc').then(module => ({ default: module.VncPane })));
+const JsonPanel = lazy(() => import('./json-panel').then(module => ({ default: module.JsonPanel })));
 
 type SplitPreferences = Pick<Settings, 'splitDirection' | 'splitSideCount' | 'splitStackCount'>;
 type Confirmation = { from: string; targets: { run: string; generation?: number }[]; command: QuickCommand; names: string[] };
@@ -78,6 +79,8 @@ function App() {
   const [menu, setMenu] = useState<Menu>();
   const [trust, setTrust] = useState<Extract<AppEvent, {type: 'trust'}>[]>([]);
   const [file, setFile] = useState<string>();
+  const [json, setJson] = useState<{ paneId: string; request: number }>();
+  const [jsonRatio, setJsonRatio] = useState(40);
   const [notice, setNotice] = useState('');
   const [logError, setLogError] = useState('');
   const surfaces = useRef(new Map<string, Surface>());
@@ -260,6 +263,7 @@ function App() {
     const ids = panes.map(pane => pane.run);
     setTrust(list => list.filter(value => !ids.includes(value.id)));
     setFile(value => value && ids.includes(value) ? undefined : value);
+    setJson(value => value && panes.some(pane => pane.id === value.paneId) ? undefined : value);
     const temporary = panes.filter(pane => pane.connection.kind === 'ssh' && pane.connection.temporary).map(paneScope);
     if (temporary.length) setCommands(current => current.filter(command => !temporary.includes(command.scope)
       || tabsRef.current.some(pane => !ids.includes(pane.run) && paneScope(pane) === command.scope)));
@@ -484,6 +488,7 @@ function App() {
     return matches.length ? [{ group, profiles: matches }] : [];
   });
   const availableFile = tabs.find(pane => (splitVisible || pane.id === active) && pane.run === file && pane.state === 'ready')?.run;
+  const jsonSource = json && tabs.find(pane => pane.id === json.paneId);
   const currentTrust = trust[0];
 
   return <TranslationContext.Provider value={t}><div className={`app ${dark ? 'dark' : 'light'} ${api.platform === 'darwin' ? 'mac' : 'win'} ${background ? 'image-background' : 'solid-background'}`}
@@ -615,7 +620,8 @@ function App() {
               disabled={tabs.length < 2} onClick={() => setDialog({ kind: 'split' })}><SplitSquareHorizontal size={activeIconSize} /></button>
           </div>
         </div>
-        <div className="workarea">
+        <div className={`workarea${jsonSource ? ' with-json' : ''}`}
+          style={jsonSource ? { '--json-ratio': jsonRatio / 100 } as CSSProperties : undefined}>
           <div className="workspaces">
             {tabs.length === 0 && <div className="empty-terminal">
               <div className="empty-content">
@@ -647,7 +653,12 @@ function App() {
                       onClipboardError={report}
                       onOpenError={message => updateConnectionState(pane.run, 'error', message)}
                       onReconnect={() => reconnect(pane)}
-                      onFiles={() => setFile(value => value === pane.run ? undefined : pane.run)}
+                      onFiles={() => { setJson(undefined); setFile(value => value === pane.run ? undefined : pane.run); }}
+                      jsonOpen={json?.paneId === pane.id}
+                      onJson={() => {
+                        setFile(undefined);
+                        setJson(current => ({ paneId: pane.id, request: (current?.request ?? 0) + 1 }));
+                      }}
                       onSaveTemporary={() => pane.connection.kind === 'ssh' && setDialog({ kind: 'connection', profile: pane.connection.profile, temporary: pane })}
                       onNewCommand={() => setDialog({ kind: 'command', owner: paneName(pane, t), draft: { id: crypto.randomUUID(), scope: paneScope(pane), alias: '', group: '', command: '' } })}
                       onCommand={command => runCommand(pane, command)}
@@ -667,7 +678,14 @@ function App() {
                 }} />}
             </div>}
           </div>
-          {availableFile && <FilePanel key={availableFile} id={availableFile} close={() => setFile(undefined)} />}
+          {availableFile && !jsonSource && <FilePanel key={availableFile} id={availableFile} close={() => setFile(undefined)} />}
+          {json && jsonSource && <Suspense fallback={null}>
+            <JsonPanel key={json.request} source={paneName(jsonSource, t)} ratio={jsonRatio} resize={setJsonRatio}
+              close={() => {
+                setJson(undefined);
+                document.getElementById(`json-trigger-${json.paneId}`)?.focus();
+              }} />
+          </Suspense>}
         </div>
         {(focused || !persistent) && <footer className="work-status">
           {focused && <><Circle fill="currentColor" size={7} className={focused.state === 'ready' ? 'online' : undefined} />

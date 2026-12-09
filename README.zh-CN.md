@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -48,6 +48,12 @@ macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘
 在终端中双击文字可按标点和符号选择词段。例如双击 `level=ERROR,host=api` 里的 `ERROR`，只会选中 `ERROR`。
 
 在「设置 → 终端 → 鼠标」可以开启「鼠标左键双击复制」或「鼠标右键自动粘贴」。两项默认关闭。
+
+## JSON 格式化
+
+复制一段纯 JSON 后，在本地终端或 SSH 会话中点击「复制选中内容」旁的花括号按钮。右侧会显示格式化结果，拖动中间的分隔线可以调整宽度。点击「原始」可对照剪贴板原文，点击「复制 JSON」可复制格式化结果。格式化在本机完成，保留长整数和原始字段顺序。
+
+如果末尾缺少闭合引号、花括号或方括号，应用会尝试补齐，并用琥珀色标记新增字符。使用结果前可对照原文核对。需要猜测字段值时，面板会保留原文并显示错误。
 
 ## SSH 会话日志
 
@@ -110,7 +116,7 @@ flowchart TD
 
 ## 应用内更新
 
-v1.1.0 支持拖动左侧会话与分组，并加快 SSH 静默断线的检测。[v1.1.0 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.0)
+v1.1.1 为终端工作区增加了可拖动的 JSON 格式化面板。[v1.1.1 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.1)
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标。在「设置 → 软件更新」中，发现新版本后仍可点击「检查更新」刷新可用版本。点击「下载并安装」会直接升级到页面显示的版本，下载时会显示进度，安装前会校验发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 

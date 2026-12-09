@@ -18,10 +18,10 @@ Screenshots from x-shell on macOS with sample sessions. Select either image belo
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/x-shell_1.1.0_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.0/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -48,6 +48,12 @@ The main window’s close button minimizes the window by default and keeps sessi
 Double-click a word in the terminal to select it. Punctuation and symbols mark word boundaries. For example, double-clicking `ERROR` in `level=ERROR,host=api` selects `ERROR` on its own.
 
 Under **Settings → Terminal → Mouse**, you can enable copying the selection with a left-button double-click or pasting from the clipboard with a right-click. Both are off by default.
+
+## JSON formatter
+
+Copy a JSON value and click the braces button next to **Copy selection** in a local or SSH terminal. The panel on the right opens with the formatted result. Drag the divider to adjust the width. Use **Original** to inspect the clipboard text and **Copy JSON** to copy the formatted result. Formatting runs locally and preserves long numbers and the original field order.
+
+When JSON is missing closing quotes or brackets at the end, x-shell tries to complete it and marks inserted characters in amber. Review those characters before using the result. If the input requires guessing a value, the panel keeps the original and shows an error.
 
 ## SSH session logs
 
@@ -110,7 +116,7 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 
 ## In-app updates
 
-Version 1.1.0 adds drag-and-drop ordering in the session sidebar and detects silent SSH disconnects sooner. [v1.1.0 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.0)
+Version 1.1.1 adds a resizable JSON formatter for the terminal workspace. [v1.1.1 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.1)
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. In **Settings → Software update**, use **Check for updates** again at any time before installation to refresh the available version. **Download and install** upgrades directly to the version shown, displays progress, and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 

@@ -354,7 +354,7 @@ export function TrustForm({ challenge, decide, showTrusted }:
       <div className="mono">{candidate.host}:{candidate.port} · {candidate.algorithm}</div>
       {previous && <label>{t("已保存")}<code className="command-preview">{previous.fingerprint}</code></label>}
       <label>{previous ? t("服务器返回") : t("主机指纹")}<code className="command-preview">{candidate.fingerprint}</code></label>
-      <button className="button subtle compact" onClick={() => api.copy(candidate.fingerprint)}>{t("复制指纹")}</button>
+      <button className="button subtle compact" onClick={() => void api.copy(candidate.fingerprint).catch(console.error)}>{t("复制指纹")}</button>
     </div>
     <footer className="dialog-actions">
       <button data-autofocus className="button subtle" onClick={() => decide('reject')}>{previous ? t("关闭") : t("取消")}</button>

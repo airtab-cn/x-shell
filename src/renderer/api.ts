@@ -14,6 +14,7 @@ const opening = new Map<string, Promise<void>>();
 let previousBackground: { revision: string; src: string } | undefined;
 let inputQueue = Promise.resolve();
 let pendingInputs = 0;
+let clipboardWrite = Promise.resolve();
 
 function emit(event: AppEvent) {
   for (const listener of listeners) listener(event);
@@ -116,8 +117,12 @@ export const api: API = {
   },
   ack: (id, size) => send('shell_ack', { id, size }),
   trust: (id, challenge, decision) => send('shell_trust', { id, challenge, decision }),
-  copy: text => send('clipboard_copy', { text }),
-  paste: () => invoke('clipboard_paste'),
+  copy(text) {
+    const write = clipboardWrite.then(() => invoke<void>('clipboard_copy', { text }));
+    clipboardWrite = write.catch(() => {});
+    return write;
+  },
+  paste: () => clipboardWrite.then(() => invoke('clipboard_paste')),
   sftpList: (id, path) => invoke('sftp_list', { id, path }),
   sftpTransfer: (id, direction, path) => invoke('sftp_transfer', { id, direction, path }),
   sftpCancel: id => send('sftp_cancel', { id }),
