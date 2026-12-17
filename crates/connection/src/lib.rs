@@ -10,6 +10,7 @@ use std::{
     collections::HashMap,
     path::PathBuf,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 use tokio::sync::{mpsc, oneshot, watch, Notify};
 use tokio_util::sync::CancellationToken;
@@ -21,6 +22,69 @@ pub type Events = Arc<dyn Fn(Event) -> bool + Send + Sync>;
 pub type InputObserver = Arc<dyn Fn(&str) + Send + Sync>;
 
 const OUTPUT_LIMIT: usize = 256 * 1024;
+const INPUT_CHUNK_BYTES: usize = 16 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InputDelivery {
+    Written,
+    NotSent,
+    Unconfirmed,
+}
+
+struct InputChunk {
+    bytes: Vec<u8>,
+    reported: Option<oneshot::Sender<InputDelivery>>,
+    user: bool,
+    started: bool,
+}
+
+impl InputChunk {
+    fn untracked(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            reported: None,
+            user: false,
+            started: false,
+        }
+    }
+
+    fn begin(&mut self, entry: &Entry) -> bool {
+        if self
+            .reported
+            .as_ref()
+            .is_some_and(oneshot::Sender::is_closed)
+        {
+            return false;
+        }
+        self.started = true;
+        if let Some(observe) = entry.observe_input.as_ref().filter(|_| self.user) {
+            if let Ok(text) = std::str::from_utf8(&self.bytes) {
+                observe(text);
+            }
+        }
+        true
+    }
+
+    fn written(&mut self) {
+        if let Some(reported) = self.reported.take() {
+            let _ = reported.send(InputDelivery::Written);
+        }
+    }
+}
+
+impl Drop for InputChunk {
+    fn drop(&mut self) {
+        if let Some(reported) = self.reported.take() {
+            let delivery = if self.started {
+                InputDelivery::Unconfirmed
+            } else {
+                InputDelivery::NotSent
+            };
+            let _ = reported.send(delivery);
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Size {
@@ -89,6 +153,8 @@ pub enum Event {
     },
     #[serde(rename = "logError")]
     LogError { message: String },
+    #[serde(rename = "inputUnconfirmed")]
+    InputUnconfirmed,
 }
 
 struct TrustRequest {
@@ -99,7 +165,7 @@ struct TrustRequest {
 
 struct Entry {
     cancelled: CancellationToken,
-    input: Mutex<(u32, mpsc::Sender<Vec<u8>>)>,
+    input: Mutex<(u32, mpsc::Sender<InputChunk>)>,
     binary_input: bool,
     size: watch::Sender<Size>,
     pending: Mutex<usize>,
@@ -264,9 +330,47 @@ impl Sessions {
             if let Some(observe) = entry.observe_input.as_ref().filter(|_| user) {
                 observe(&data);
             }
-            permit.send(data.into_bytes());
+            permit.send(InputChunk::untracked(data.into_bytes()));
         }
         Ok(())
+    }
+
+    /// Resolve only when the terminal writer has consumed this chunk.
+    pub async fn write_input(
+        &self,
+        id: &str,
+        data: String,
+        user: bool,
+        generation: u32,
+    ) -> InputDelivery {
+        if data.is_empty() || data.len() > INPUT_CHUNK_BYTES {
+            return InputDelivery::NotSent;
+        }
+        let Some(entry) = self.find(id).filter(|entry| !entry.binary_input) else {
+            return InputDelivery::NotSent;
+        };
+        let sender = {
+            let input = entry.input.lock().unwrap();
+            if input.0 != generation {
+                return InputDelivery::NotSent;
+            }
+            input.1.clone()
+        };
+        let permit = tokio::select! {
+            _ = entry.cancelled.cancelled() => return InputDelivery::NotSent,
+            result = tokio::time::timeout(Duration::from_secs(3), sender.reserve_owned()) => {
+                let Ok(Ok(permit)) = result else { return InputDelivery::NotSent; };
+                permit
+            }
+        };
+        let (reported, completion) = oneshot::channel();
+        permit.send(InputChunk {
+            bytes: data.into_bytes(),
+            reported: Some(reported),
+            user,
+            started: false,
+        });
+        completion.await.unwrap_or(InputDelivery::Unconfirmed)
     }
 
     pub fn vnc_input(&self, id: &str, data: &[u8]) -> Result<()> {
@@ -280,7 +384,7 @@ impl Sessions {
         let input = entry.input.lock().unwrap();
         input
             .1
-            .try_send(data.to_vec())
+            .try_send(InputChunk::untracked(data.to_vec()))
             .map_err(|failure| match failure {
                 mpsc::error::TrySendError::Closed(_) => "VNC 连接已关闭".into(),
                 mpsc::error::TrySendError::Full(_) => "VNC 输入队列已满".into(),

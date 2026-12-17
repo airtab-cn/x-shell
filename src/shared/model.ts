@@ -86,7 +86,7 @@ export const defaults: Settings = {
   splitStackCount: 2,
   theme: 'dark',
   accentColor: '#ff2534',
-  font: 'Menlo, Consolas, monospace',
+  font: 'system-terminal',
   fontSize: 13,
   cursor: 'block',
   scrollback: 2000,
@@ -132,7 +132,8 @@ export interface TrustedHost {
 
 export type SessionState = 'connecting' | 'ready' | 'reconnecting' | 'closed' | 'error';
 export type TrustDecision = 'once' | 'save' | 'reject';
-export type ShellInput = { id: string; data: string; user: boolean; generation?: number };
+export type ShellInput = { id: string; data: string; user: boolean; generation: number; coalesce?: boolean };
+export type InputDelivery = 'written' | 'notSent' | 'unconfirmed' | 'full' | 'paused';
 export interface RemoteItem { name: string; directory: boolean; size: number }
 export interface RemoteDirectory { path: string; items: RemoteItem[] }
 
@@ -140,6 +141,7 @@ export type AppEvent =
   | { type: 'output'; id: string; data: Uint8Array }
   | { type: 'state'; id: string; state: SessionState; message?: string; generation?: number }
   | { type: 'logError'; id: string; message: string }
+  | { type: 'inputUnconfirmed'; id: string }
   | { type: 'trust'; id: string; challenge: string; candidate: TrustedHost; previous?: TrustedHost }
   | { type: 'transfer'; id: string; name: string; sent: number; total: number; status: 'running' | 'done' | 'error' | 'cancelled'; message?: string };
 
@@ -164,6 +166,7 @@ export interface API {
   saveCommand(command: QuickCommand): Promise<QuickCommand>;
   deleteCommand(id: string): Promise<void>;
   settings(patch: Partial<Settings>): Promise<Settings>;
+  terminalFonts(): Promise<string[]>;
   chooseKey(): Promise<string | null>;
   sessionLogDirectory(action?: 'choose' | 'reset'): Promise<{ path: string; custom: boolean }>;
   background(action: 'choose' | 'remove'): Promise<Background | null>;
@@ -172,7 +175,7 @@ export interface API {
   open(id: string, connection: Connection, cols: number, rows: number, output?: (data: Uint8Array) => void): Promise<void>;
   close(id: string): Promise<void>;
   vncWrite(id: string, data: Uint8Array): Promise<void>;
-  input(inputs: ShellInput[]): Promise<void>;
+  input(input: ShellInput): Promise<InputDelivery>;
   resize(id: string, cols: number, rows: number): void;
   ack(id: string, size: number): void;
   trust(id: string, challenge: string, decision: TrustDecision): void;

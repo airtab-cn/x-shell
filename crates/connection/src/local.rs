@@ -1,4 +1,4 @@
-use crate::{error, Entry, Result, Size};
+use crate::{error, Entry, InputChunk, Result, Size};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::{
     io::{self, Read, Write},
@@ -44,7 +44,7 @@ fn shell() -> CommandBuilder {
 
 pub async fn run(
     entry: Arc<Entry>,
-    mut input: mpsc::Receiver<Vec<u8>>,
+    mut input: mpsc::Receiver<InputChunk>,
     mut size: watch::Receiver<Size>,
 ) -> Result<String> {
     let initial = *size.borrow_and_update();
@@ -84,13 +84,16 @@ pub async fn run(
     let drive_entry = entry.clone();
     let mut drive = tokio::task::spawn_blocking(move || -> Result<()> {
         let runtime = Handle::current();
-        while let Some(data) = runtime.block_on(async {
+        while let Some(mut chunk) = runtime.block_on(async {
             tokio::select! {
                 _ = drive_entry.cancelled.cancelled() => None,
                 data = input.recv() => data,
             }
         }) {
-            writer.write_all(&data).map_err(error)?;
+            if chunk.begin(&drive_entry) {
+                writer.write_all(&chunk.bytes).map_err(error)?;
+                chunk.written();
+            }
         }
         Ok(())
     });

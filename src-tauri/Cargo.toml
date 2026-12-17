@@ -1,6 +1,6 @@
 [package]
 name = "x-shell"
-version = "1.1.1"
+version = "1.1.2"
 edition = "2021"
 publish = false
 
@@ -27,7 +27,9 @@ x-shell-connection = { path = "../crates/connection" }
 zeroize = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSFont", "NSFontManager", "objc2-core-foundation"] }
 security-framework = "3.7"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Shell"] }

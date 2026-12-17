@@ -18,10 +18,10 @@ Screenshots from x-shell on macOS with sample sessions. Select either image belo
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.2/x-shell_1.1.2_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.2/x-shell_1.1.2_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.2/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -48,6 +48,14 @@ The main window’s close button minimizes the window by default and keeps sessi
 Double-click a word in the terminal to select it. Punctuation and symbols mark word boundaries. For example, double-clicking `ERROR` in `level=ERROR,host=api` selects `ERROR` on its own.
 
 Under **Settings → Terminal → Mouse**, you can enable copying the selection with a left-button double-click or pasting from the clipboard with a right-click. Both are off by default.
+
+## Terminal input and fonts
+
+Local and SSH terminals send input in order through independent queues. x-shell waits for the local PTY write or the SSH send layer to accept each chunk before sending the next one. A stalled write pauses the affected session. In split view, input notices identify the affected pane. If delivery is unconfirmed, check the terminal before entering the command again. Reconnecting discards pending input from the old SSH connection.
+
+In **Settings → Terminal → Font**, **System terminal font** uses SF Mono on macOS and Cascadia Mono on Windows, with Consolas as the Windows fallback. You can also choose a font from the installed monospaced families. Font changes apply to open terminals and the settings preview.
+
+Right-click a tab and choose **Close tabs to the right** or **Close other tabs** to select which sessions to close. **Close other tabs** keeps the tab you right-clicked. Confirm the selection to close the affected sessions.
 
 ## JSON formatter
 
@@ -116,7 +124,7 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 
 ## In-app updates
 
-Version 1.1.1 adds a resizable JSON formatter for the terminal workspace. [v1.1.1 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.1)
+Version 1.1.2 improves terminal input flow control and adds platform-specific font preferences and tab closing actions. [v1.1.2 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.2)
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. In **Settings → Software update**, use **Check for updates** again at any time before installation to refresh the available version. **Download and install** upgrades directly to the version shown, displays progress, and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 

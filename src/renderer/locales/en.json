@@ -1,4 +1,12 @@
 {
+  "系统终端字体（{0}）": "System terminal font ({0})",
+  "关闭右侧标签": "Close tabs to the right",
+  "关闭其他标签": "Close other tabs",
+  "关闭输入提示": "Dismiss input notice",
+  "输入发送状态不明，请核对后再继续。": "Input delivery is unconfirmed. Check the terminal before continuing.",
+  "部分输入未发送，请核对当前命令。": "Some input was not sent. Check the current command.",
+  "输入缓冲区已满，请核对当前命令。": "Input buffer is full. Check the current command.",
+  "正在等待上一次写入结束，本次输入未发送。": "Waiting for the previous write. This input was not sent.",
   "JSON 格式化": "JSON formatter",
   "格式化剪贴板中的 JSON": "Format JSON from the clipboard",
   "关闭 JSON 面板": "Close JSON panel",

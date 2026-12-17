@@ -13,6 +13,7 @@ export interface Pane {
 export interface Surface {
   focus(): void;
   trackInput(text: string, paste: boolean): void;
+  discardInputEcho(): void;
   paste(text: string): string;
   output(data: Uint8Array): void;
   resetAfterDisconnect(): void;

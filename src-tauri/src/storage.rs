@@ -260,7 +260,7 @@ impl Default for Settings {
             language: "zh-Hans".into(),
             theme: "dark".into(),
             accent_color: "#ff2534".into(),
-            font: "Menlo, Consolas, monospace".into(),
+            font: "system-terminal".into(),
             font_size: 13,
             cursor: "block".into(),
             scrollback: 2000,

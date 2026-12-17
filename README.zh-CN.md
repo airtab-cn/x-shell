@@ -18,10 +18,10 @@ x-shell 是适用于 macOS 和 Windows 的桌面终端，将本地 Shell、SSH�
 
 | 平台 | 安装包 | 安装方式 |
 | --- | --- | --- |
-| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
-| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/x-shell_1.1.1_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
+| macOS，Apple Silicon 和 Intel | [通用 DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.2/x-shell_1.1.2_universal.dmg) | 打开 DMG，将 x-shell 拖入「应用程序」，再启动已安装的应用。 |
+| Windows x64 | [NSIS 安装程序](https://github.com/airtab-cn/x-shell/releases/download/v1.1.2/x-shell_1.1.2_x64-setup.exe) | 双击安装程序完成安装，从开始菜单启动。界面使用 Microsoft Edge WebView2。 |
 
-可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.1.1/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
+可通过[发布页的校验值](https://github.com/airtab-cn/x-shell/releases/download/v1.1.2/SHA256SUMS)检查安装包。macOS 版采用临时签名，尚未进行 Apple 公证。Windows 安装包当前未使用 Authenticode 签名。系统可能显示 Gatekeeper 或 SmartScreen 提示。应用内更新使用独立签名，安装前由 x-shell 校验。
 
 ## 功能
 
@@ -48,6 +48,14 @@ macOS 按 **⌘T**，Windows 按 **Ctrl+T** 打开新建连接。macOS 按 **⌘
 在终端中双击文字可按标点和符号选择词段。例如双击 `level=ERROR,host=api` 里的 `ERROR`，只会选中 `ERROR`。
 
 在「设置 → 终端 → 鼠标」可以开启「鼠标左键双击复制」或「鼠标右键自动粘贴」。两项默认关闭。
+
+## 终端输入与字体
+
+本地终端和 SSH 会话各自排队，按顺序发送输入。每段输入交给本地终端或 SSH 发送层后，应用才继续发下一段。写入卡住时，仅暂停对应会话。分屏同步时，提示显示在受影响的窗格里。收到「输入发送状态不明」后，请先核对终端，再决定是否重新输入。SSH 重连会丢弃旧连接中待发送的输入。
+
+在「设置 → 终端 → 字体」中，选择「系统终端字体」可在 macOS 使用 SF Mono，在 Windows 优先使用 Cascadia Mono，缺少时回退到 Consolas。也可选择本机已安装的等宽字体。切换后会立即更新已打开的终端和设置预览。
+
+右键标签可选择「关闭右侧标签」或「关闭其他标签」。「关闭其他标签」保留你右键点中的标签。确认后才关闭选中的会话。
 
 ## JSON 格式化
 
@@ -116,7 +124,7 @@ flowchart TD
 
 ## 应用内更新
 
-v1.1.1 为终端工作区增加了可拖动的 JSON 格式化面板。[v1.1.1 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.1)
+v1.1.2 优化了终端输入流控，增加了按平台选择的终端字体和标签关闭操作。[v1.1.2 发布说明](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.2)
 
 启动并加载工作区后，应用从 GitHub Releases 检查更新。有新版本时，版本号旁会显示下载图标。在「设置 → 软件更新」中，发现新版本后仍可点击「检查更新」刷新可用版本。点击「下载并安装」会直接升级到页面显示的版本，下载时会显示进度，安装前会校验发布者签名。如有打开的会话，安装前会确认，因为更新后应用会重启。
 

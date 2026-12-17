@@ -1,6 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { API, AppEvent, Background, Snapshot, TitlebarMode } from '../shared/model';
+import type { API, AppEvent, Background, InputDelivery, Snapshot, TitlebarMode } from '../shared/model';
+import { terminalInputFlow } from './terminal-input-flow';
 
 type NativeBackground = { name: string; revision: string };
 type NativeSnapshot = Omit<Snapshot, 'background'> & { background: NativeBackground | null };
@@ -12,8 +13,7 @@ type SessionEvent = StatusEvent extends infer T
 const listeners = new Set<(event: AppEvent) => void>();
 const opening = new Map<string, Promise<void>>();
 let previousBackground: { revision: string; src: string } | undefined;
-let inputQueue = Promise.resolve();
-let pendingInputs = 0;
+const terminalInput = terminalInputFlow(input => invoke<InputDelivery>('shell_input', { input }));
 let clipboardWrite = Promise.resolve();
 
 function emit(event: AppEvent) {
@@ -80,6 +80,7 @@ export const api: API = {
   saveCommand: command => invoke('save_command', { command }),
   deleteCommand: id => invoke('delete_command', { id }),
   settings: patch => invoke('settings', { patch }),
+  terminalFonts: () => invoke('list_terminal_fonts'),
   chooseKey: () => invoke('choose_key'),
   sessionLogDirectory: action => invoke('session_log_directory', { action }),
   background: async action => loadBackground(await invoke('background', { action })),
@@ -91,7 +92,12 @@ export const api: API = {
       if (onOutput) onOutput(bytes);
       else emit({ id, type: 'output', data: bytes });
     });
-    const events = new Channel<SessionEvent>(data => emit({ ...data, id } as StatusEvent));
+    const events = new Channel<SessionEvent>(data => {
+      if ((connection.kind === 'ssh' || connection.kind === 'local') && data.type === 'state') {
+        terminalInput.setGeneration(id, data.state === 'ready' ? data.generation ?? 0 : undefined);
+      }
+      emit({ ...data, id } as StatusEvent);
+    });
     const request = invoke<void>('shell_open', { id, connection, cols, rows, output, events })
       .finally(() => opening.delete(id));
     opening.set(id, request);
@@ -99,17 +105,11 @@ export const api: API = {
   },
   async close(id) {
     await opening.get(id)?.catch(() => {});
+    terminalInput.setGeneration(id);
     await invoke('shell_close', { id });
   },
   vncWrite: (id, data) => invoke('vnc_write', data, { headers: { 'x-session-id': id } }),
-  input(inputs) {
-    if (pendingInputs >= 64) return Promise.reject(new Error('终端输入积压，请稍后重试'));
-    pendingInputs++;
-    const request = inputQueue.then(() => invoke<void>('shell_input', { inputs }))
-      .finally(() => { pendingInputs--; });
-    inputQueue = request.catch(() => {});
-    return request;
-  },
+  input: input => terminalInput.send(input),
   resize(id, cols, rows) {
     const pending = opening.get(id);
     if (pending) void pending.then(() => send('shell_resize', { id, cols, rows })).catch(() => {});

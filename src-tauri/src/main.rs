@@ -3,6 +3,7 @@
 mod session_backup;
 mod session_log;
 mod storage;
+mod terminal_fonts;
 
 use rfd::{
     AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialog, MessageDialogResult,
@@ -26,12 +27,12 @@ use storage::{
 };
 use tauri::{
     ipc::{Channel, InvokeBody, Request, Response},
-    Manager, State, WebviewWindow,
+    AppHandle, Manager, State, WebviewWindow,
 };
 use uuid::Uuid;
 use x_shell_connection::{
-    Auth, Event, Events, HostKey, InputObserver, LocalTransfer, RemoteDirectory, Sessions, Size,
-    SshTarget, Target,
+    Auth, Event, Events, HostKey, InputDelivery, InputObserver, LocalTransfer, RemoteDirectory,
+    Sessions, Size, SshTarget, Target,
 };
 use zeroize::Zeroizing;
 
@@ -311,6 +312,16 @@ async fn import_sessions(
 }
 
 #[tauri::command]
+async fn list_terminal_fonts(app: AppHandle) -> Result<Vec<String>> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = send.send(terminal_fonts::installed());
+    })
+    .map_err(error)?;
+    receive.await.map_err(error)
+}
+
+#[tauri::command]
 fn save_command(state: State<'_, Workspace>, command: QuickCommand) -> Result<QuickCommand> {
     state.store().save_command(command)
 }
@@ -571,17 +582,15 @@ struct Input {
     data: String,
     #[serde(default)]
     user: bool,
-    generation: Option<u32>,
+    generation: u32,
 }
 
 #[tauri::command]
-fn shell_input(state: State<'_, Workspace>, inputs: Vec<Input>) -> Result<()> {
-    state.sessions.input_with_source(
-        inputs
-            .into_iter()
-            .map(|input| (input.id, input.data, input.user, input.generation))
-            .collect(),
-    )
+async fn shell_input(state: State<'_, Workspace>, input: Input) -> Result<InputDelivery> {
+    Ok(state
+        .sessions
+        .write_input(&input.id, input.data, input.user, input.generation)
+        .await)
 }
 
 #[tauri::command]
@@ -818,6 +827,7 @@ fn main() {
             choose_session_backup,
             import_sessions,
             save_command,
+            list_terminal_fonts,
             delete_command,
             settings,
             choose_key,
