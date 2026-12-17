@@ -1,4 +1,4 @@
-use crate::{error, Entry, Result};
+use crate::{error, Entry, InputChunk, Result};
 use std::{sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -10,7 +10,7 @@ pub async fn run(
     entry: Arc<Entry>,
     host: String,
     port: u16,
-    mut input: mpsc::Receiver<Vec<u8>>,
+    mut input: mpsc::Receiver<InputChunk>,
 ) -> Result<String> {
     let stream = tokio::select! {
         _ = entry.cancelled.cancelled() => return Ok("VNC 连接已关闭".into()),
@@ -33,7 +33,7 @@ pub async fn run(
     };
     let write = async {
         while let Some(data) = input.recv().await {
-            writer.write_all(&data).await.map_err(error)?;
+            writer.write_all(&data.bytes).await.map_err(error)?;
         }
         Ok(())
     };

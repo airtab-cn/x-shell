@@ -1,4 +1,4 @@
-use crate::{error, Auth, Entry, Event, HostKey, Result, Size, SshTarget};
+use crate::{error, Auth, Entry, Event, HostKey, InputChunk, Result, Size, SshTarget};
 use russh::{
     client,
     keys::{HashAlg, PrivateKeyWithHashAlg},
@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    sync::{mpsc, watch},
+    sync::{mpsc, watch, Notify},
     time::Instant,
 };
 
@@ -21,6 +21,7 @@ const SSH_CLOSED: &str = "SSH 连接已结束";
 const RETRY_DELAYS: [u64; 6] = [1, 2, 4, 8, 15, 30];
 const INPUT_PROBE_IDLE: Duration = Duration::from_secs(3);
 const INPUT_PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+const INPUT_WRITE_TIMEOUT: Duration = Duration::from_secs(8);
 
 struct ConnectFailure {
     message: String,
@@ -307,12 +308,13 @@ async fn run_shell(
     entry: &Entry,
     handle: &Connection,
     channel: russh::Channel<client::Msg>,
-    mut input: mpsc::Receiver<Vec<u8>>,
+    mut input: mpsc::Receiver<InputChunk>,
     size: &mut watch::Receiver<Size>,
     mut transport: Transport,
 ) -> Result<bool> {
     let (mut reader, writer) = channel.split();
     let last_response = Mutex::new(Instant::now());
+    let command_submitted = Notify::new();
     let lost = async {
         let _ = transport.changed().await;
         transport.borrow().unwrap_or(true)
@@ -336,23 +338,43 @@ async fn run_shell(
         loop {
             tokio::select! {
                 data = input.recv() => {
-                    let Some(data) = data else { return Ok(false); };
-                    // TCP can keep accepting writes after a network switch. Verify the SSH link
-                    // before submitting a command or resuming input after an idle period.
+                    let Some(mut chunk) = data else { return Ok(false); };
+                    // A recently responsive connection can take input immediately. Probe an
+                    // idle link before handing it new bytes, since TCP may still accept writes.
                     let idle = last_response.lock().unwrap().elapsed() >= INPUT_PROBE_IDLE;
-                    if idle || matches!(data.as_slice(), b"\r" | b"\n") {
+                    if idle {
                         match tokio::time::timeout(INPUT_PROBE_TIMEOUT, handle.send_ping()).await {
                             Ok(result) => result.map_err(error)?,
                             Err(_) => return Ok(true),
                         }
                         *last_response.lock().unwrap() = Instant::now();
                     }
-                    writer.data_bytes(data).await.map_err(error)?;
+                    if !chunk.begin(entry) { continue; }
+                    let submitted = matches!(chunk.bytes.as_slice(), b"\r" | b"\n");
+                    let bytes = std::mem::take(&mut chunk.bytes);
+                    match tokio::time::timeout(INPUT_WRITE_TIMEOUT, writer.data_bytes(bytes)).await {
+                        Ok(result) => result.map_err(error)?,
+                        Err(_) => return Ok(true),
+                    }
+                    chunk.written();
+                    if submitted && !idle { command_submitted.notify_one(); }
                 }
                 value = size.changed() => {
                     if value.is_err() { return Ok(false); }
                     let size = *size.borrow_and_update();
                     writer.window_change(size.cols.into(), size.rows.into(), 0, 0).await.map_err(error)?;
+                }
+            }
+        }
+    };
+    let probe_after_submit = async {
+        loop {
+            command_submitted.notified().await;
+            match tokio::time::timeout(INPUT_PROBE_TIMEOUT, handle.send_ping()).await {
+                Ok(Ok(())) => *last_response.lock().unwrap() = Instant::now(),
+                Ok(Err(_)) | Err(_) => {
+                    (entry.event)(Event::InputUnconfirmed);
+                    return true;
                 }
             }
         }
@@ -368,6 +390,7 @@ async fn run_shell(
             }
         }
         retry = &mut lost => Ok(retry),
+        retry = probe_after_submit => Ok(retry),
         result = write => {
             match result {
                 Ok(retry) => Ok(retry),

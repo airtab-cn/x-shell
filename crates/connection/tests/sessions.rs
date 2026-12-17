@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 use tokio::{sync::mpsc, time::timeout};
-use x_shell_connection::{Event, Sessions, Size, Target};
+use x_shell_connection::{Event, InputDelivery, Sessions, Size, Target};
 
 async fn event(rx: &mut mpsc::UnboundedReceiver<Event>) -> Event {
     timeout(Duration::from_secs(12), rx.recv())
@@ -90,7 +90,10 @@ async fn four_local_ptys_accept_independent_and_synchronized_input() {
         } else {
             format!("printf 'pty-result-%s\\n' '{i}'\r")
         };
-        sessions.input(vec![(id.clone(), command)]).unwrap();
+        assert_eq!(
+            sessions.write_input(id, command, true, 0).await,
+            InputDelivery::Written
+        );
     }
     for (id, _, output) in &mut panes {
         seen(
@@ -391,21 +394,50 @@ mod ssh {
         unavailable.store(true, Ordering::Relaxed);
         pause.send(()).unwrap();
         if !keep_alive {
-            sessions
-                .input_with_source(vec![("roaming".into(), "\r".into(), true, Some(1))])
-                .unwrap();
+            let (mut local_events, mut local_output) =
+                start(&sessions, "independent", Target::Local);
+            ready(&mut local_events).await;
+            let (remote, ()) = tokio::join!(
+                sessions.write_input("roaming", "\r".into(), true, 1),
+                async {
+                    assert_eq!(
+                        timeout(
+                            Duration::from_secs(2),
+                            sessions.write_input(
+                                "independent",
+                                "printf 'independent-%s\\n' 'ok'\r".into(),
+                                true,
+                                0
+                            )
+                        )
+                        .await
+                        .unwrap(),
+                        InputDelivery::Written
+                    );
+                    seen(&mut local_output, "independent-ok").await;
+                    sessions.close("independent");
+                }
+            );
+            assert!(matches!(
+                remote,
+                InputDelivery::Written | InputDelivery::NotSent
+            ));
         }
         let deadline = Duration::from_secs(if keep_alive { 18 } else { 7 });
-        assert!(matches!(
-            timeout(deadline, events.recv())
-                .await
-                .expect("SSH should detect a silent transport before TCP closes")
-                .unwrap(),
-            Event::State {
-                state: "reconnecting",
-                ..
+        timeout(deadline, async {
+            loop {
+                match events.recv().await.unwrap() {
+                    Event::InputUnconfirmed => (),
+                    Event::State {
+                        state: "reconnecting",
+                        ..
+                    } => break,
+                    _ => panic!("expected reconnect or unconfirmed input"),
+                }
             }
-        ));
+        })
+        .await
+        .expect("SSH should detect a silent transport before TCP closes");
         sessions
             .input_with_source(vec![(
                 "roaming".into(),
@@ -427,12 +459,18 @@ mod ssh {
                 ..
             }
         ));
-        sessions
-            .input_with_source(vec![
-                ("roaming".into(), "stale-input".into(), true, Some(1)),
-                ("roaming".into(), "new-input".into(), true, Some(2)),
-            ])
-            .unwrap();
+        assert_eq!(
+            sessions
+                .write_input("roaming", "stale-input".into(), true, 1)
+                .await,
+            InputDelivery::NotSent
+        );
+        assert_eq!(
+            sessions
+                .write_input("roaming", "new-input".into(), true, 2)
+                .await,
+            InputDelivery::Written
+        );
         let data = timeout(Duration::from_secs(5), output.recv())
             .await
             .unwrap()

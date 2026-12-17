@@ -16,6 +16,7 @@ import { terminalDisplay } from './terminal-display';
 import { terminalColors } from './terminal-colors';
 import { fixMacTerminalInput } from './terminal-input';
 import { setTerminalWordBoundaries } from './terminal-selection';
+import { terminalFontFamily } from './terminal-font';
 
 // xterm 6 also emits device and focus replies through onData. Its input signal
 // distinguishes actual user actions so these replies stay on their source connection.
@@ -50,6 +51,8 @@ interface Props {
   onInput(data: string, user: boolean): void;
   onPaste(text: string): void;
   onClipboardError(error: unknown): void;
+  inputNotice?: string;
+  dismissInputNotice(): void;
   onOpenError(error: string): void;
   onReconnect(): void;
   onClose(): void;
@@ -65,6 +68,7 @@ interface Props {
 export function TerminalPane(props: Props) {
   const t = useTranslation();
   const { pane, visible, focused, settings, dark, commands, surfaces } = props;
+  const fontFamily = terminalFontFamily(settings.font, api.platform);
   const inputColor = settings.inputColor ?? terminalForeground(dark);
   const outputColor = settings.outputColor ?? terminalForeground(dark);
   const theme = useMemo(() => ({ ...(dark ? darkTheme : lightTheme), foreground: outputColor,
@@ -91,7 +95,7 @@ export function TerminalPane(props: Props) {
     const element = ref.current!;
     const term = new Terminal({
       allowTransparency: true, allowProposedApi: true, scrollback: settings.scrollback, cursorBlink: false,
-      fontFamily: settings.font, fontSize: settings.fontSize, cursorStyle: settings.cursor,
+      fontFamily, fontSize: settings.fontSize, cursorStyle: settings.cursor,
       theme,
     });
     const fit = new FitAddon();
@@ -183,6 +187,7 @@ export function TerminalPane(props: Props) {
     const surface: Surface = {
       focus: () => term.focus(),
       trackInput: (text, paste) => colors.trackInput(text, paste && term.modes.bracketedPasteMode),
+      discardInputEcho: () => colors.discardEcho(),
       resetAfterDisconnect: () => {
         colors.discardEcho();
         term.write('\x18\x1b[?1049l\x1b[!p\r\n');
@@ -238,11 +243,11 @@ export function TerminalPane(props: Props) {
     const term = termRef.current;
     if (!term) return;
     term.options.theme = theme;
-    term.options.fontFamily = settings.font;
+    term.options.fontFamily = fontFamily;
     term.options.fontSize = settings.fontSize;
     term.options.cursorStyle = settings.cursor;
     term.options.scrollback = settings.scrollback;
-  }, [theme, settings.font, settings.fontSize, settings.cursor, settings.scrollback, pane.run]);
+  }, [theme, fontFamily, settings.fontSize, settings.cursor, settings.scrollback, pane.run]);
 
   useEffect(() => {
     const term = termRef.current;
@@ -317,6 +322,10 @@ export function TerminalPane(props: Props) {
     </header>
     <div className="terminal-well">
       <div className="terminal-host" ref={ref} />
+      {props.inputNotice && <div className="terminal-input-notice" role="status">
+        <span>{props.inputNotice}</span>
+        <button type="button" className="icon-button" aria-label={t('关闭输入提示')} onClick={props.dismissInputNotice}><X size={14} /></button>
+      </div>}
       {search && <div className="terminal-search">
         <Search size={14} />
         <input ref={searchInput} placeholder={t("查找")} aria-label={t("查找终端内容")} value={query} onChange={e => { setQuery(e.target.value); find(e.target.value); }}

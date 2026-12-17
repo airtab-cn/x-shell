@@ -6,6 +6,7 @@ import { version } from '../../package.json';
 import { api, errorText } from './api';
 import { Modal } from './forms';
 import { SettingsSelect } from './settings-select';
+import { terminalFontChoice, terminalFontFamily } from './terminal-font';
 import { defaults, terminalForeground } from '../shared/model';
 import type { Background, HighlightRule, Profile, SelectedBackup, Settings, SidebarSort, TrustedHost } from '../shared/model';
 import { formatShortcut, pressedShortcut, shortcutActions, shortcutBinding, shortcutLabels } from '../shared/shortcuts';
@@ -119,11 +120,7 @@ export function SettingsPanel({ initial, settings, background, dark, update, cha
       </>}
       {section === 'terminal' && <>
         <div className="settings-group">
-        <SettingsSelect label={t("字体")} value={settings.font} onChange={font => update({ font })} options={[
-          { value: 'Menlo, Consolas, monospace', label: t("系统等宽") },
-          { value: 'monospace', label: t("浏览器等宽") },
-          { value: 'Courier New, monospace', label: 'Courier New' },
-        ]} />
+        <TerminalFontPicker font={settings.font} update={update} />
         <label className="settings-row range-row"><strong>{t("字号")}</strong><span><output>{settings.fontSize}</output><input type="range" aria-label={t("字号")} min="10" max="28" value={settings.fontSize}
           onChange={event => update({ fontSize: Number(event.target.value) })} /></span></label>
         <SettingsSelect label={t("光标样式")} value={settings.cursor} onChange={cursor => update({ cursor })}
@@ -320,6 +317,25 @@ function AccentSetting({ color, update }: { color: string; update: UpdateSetting
   </div>;
 }
 
+function TerminalFontPicker({ font, update }: { font: string; update: UpdateSettings }) {
+  const t = useTranslation();
+  const [installed, setInstalled] = useState<string[]>([]);
+  useEffect(() => {
+    let current = true;
+    void api.terminalFonts().then(fonts => { if (current) setInstalled(fonts); }).catch(console.error);
+    return () => { current = false; };
+  }, []);
+  const mac = api.platform === 'darwin';
+  const families = [...new Set([...(mac ? ['Menlo', 'Monaco'] : ['Cascadia Mono', 'Cascadia Code', 'Consolas']),
+    'Courier New', ...installed])];
+  const value = font === 'Courier New, monospace' ? 'font:Courier New' : terminalFontChoice(font);
+  return <SettingsSelect label={t('字体')} value={value} onChange={font => update({ font })} options={[
+    { value: 'system-terminal', label: t('系统终端字体（{0}）', mac ? 'SF Mono' : 'Cascadia Mono') },
+    ...families.map(name => ({ value: `font:${name}`, label: name })),
+    { value: 'monospace', label: t('浏览器等宽') },
+  ]} />;
+}
+
 function TerminalColors({ settings, dark, update }: { settings: Settings; dark: boolean; update: UpdateSettings }) {
   const t = useTranslation();
   const output = settings.outputColor ?? terminalForeground(dark);
@@ -334,7 +350,7 @@ function TerminalColors({ settings, dark, update }: { settings: Settings; dark: 
         </div>
       </div>)}
     </div>
-    <div className="terminal-preview" style={{ fontFamily: settings.font, fontSize: settings.fontSize, color: output }}>
+    <div className="terminal-preview" style={{ fontFamily: terminalFontFamily(settings.font, api.platform), fontSize: settings.fontSize, color: output }}>
       x-shell ~ $ <span style={{ color: input }}>pwd</span><br />/home/dev
     </div>
   </>;

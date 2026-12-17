@@ -83,6 +83,7 @@ function App() {
   const [jsonRatio, setJsonRatio] = useState(40);
   const [notice, setNotice] = useState('');
   const [logError, setLogError] = useState('');
+  const [inputNotices, setInputNotices] = useState<Record<string, string>>({});
   const surfaces = useRef(new Map<string, Surface>());
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
@@ -108,6 +109,15 @@ function App() {
     toastTimer.current = setTimeout(() => setNotice(''), 4600);
   }
   const report = (error: unknown) => toast(t(errorText(error)));
+
+  function showInputNotice(id: string, message: string) {
+    if (!tabsRef.current.some(pane => pane.run === id)) return;
+    surfaces.current.get(id)?.discardInputEcho();
+    setInputNotices(current => {
+      if (current[id] === '输入发送状态不明，请核对后再继续。' || current[id] === message) return current;
+      return { ...current, [id]: message };
+    });
+  }
 
   useEffect(() => {
     if (logError) {
@@ -138,6 +148,8 @@ function App() {
         setTrust(list => [...list, event]);
       } else if (event.type === 'logError') {
         setLogError(event.message);
+      } else if (event.type === 'inputUnconfirmed') {
+        showInputNotice(event.id, '输入发送状态不明，请核对后再继续。');
       } else if (event.type === 'state') {
         if (tabsRef.current.some(pane => pane.run === event.id && pane.connection.kind === 'vnc')) return;
         updateConnectionState(event.id, event.state, event.message, event.generation);
@@ -254,13 +266,15 @@ function App() {
       { label: t("复制会话"), run: () => { setMenu(undefined); addPane(tab.connection); } },
       closeAction(t("关闭当前会话"), [tab]),
       ...(index > 0 ? [closeAction(t("关闭左边会话"), tabs.slice(0, index))] : []),
-      ...(index < tabs.length - 1 ? [closeAction(t("关闭右边会话"), tabs.slice(index + 1))] : []),
+      ...(index < tabs.length - 1 ? [closeAction(t("关闭右侧标签"), tabs.slice(index + 1))] : []),
+      ...(tabs.length > 1 ? [closeAction(t('关闭其他标签'), tabs.filter(pane => pane.id !== tab.id))] : []),
       ...(tabs.length > 1 ? [closeAction(t("关闭所有会话"), tabs)] : []),
     ];
   }
 
   function removeRuntime(panes: Pane[]) {
     const ids = panes.map(pane => pane.run);
+    setInputNotices(current => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
     setTrust(list => list.filter(value => !ids.includes(value.id)));
     setFile(value => value && ids.includes(value) ? undefined : value);
     setJson(value => value && panes.some(pane => pane.id === value.paneId) ? undefined : value);
@@ -278,12 +292,19 @@ function App() {
 
   function sendInput(pane: Pane, text: string, user: boolean, paste = false) {
     if (!text) return;
-    const inputs = inputTargets(pane, user).map(target => {
+    for (const target of inputTargets(pane, user)) {
       const surface = surfaces.current.get(target.run);
       if (user) surface?.trackInput(text, paste);
-      return { id: target.run, data: paste ? surface?.paste(text) ?? text : text, user, generation: target.generation };
-    });
-    if (inputs.length) void api.input(inputs).catch(report);
+      void api.input({ id: target.run, data: paste ? surface?.paste(text) ?? text : text,
+        user, generation: target.generation ?? 0, coalesce: user && !paste && !/[\x00-\x1f\x7f]/.test(text),
+      }).then(delivery => {
+        if (delivery === 'unconfirmed') showInputNotice(target.run, '输入发送状态不明，请核对后再继续。');
+        if (!user) return;
+        if (delivery === 'notSent') showInputNotice(target.run, '部分输入未发送，请核对当前命令。');
+        if (delivery === 'full') showInputNotice(target.run, '输入缓冲区已满，请核对当前命令。');
+        if (delivery === 'paused') showInputNotice(target.run, '正在等待上一次写入结束，本次输入未发送。');
+      });
+    }
   }
 
   function runCommand(pane: Pane, command: QuickCommand) {
@@ -651,6 +672,12 @@ function App() {
                       onInput={(data, user) => sendInput(pane, data, user)}
                       onPaste={text => sendInput(pane, text, true, true)}
                       onClipboardError={report}
+                      inputNotice={inputNotices[pane.run] && t(inputNotices[pane.run])}
+                      dismissInputNotice={() => setInputNotices(current => {
+                        const next = { ...current };
+                        delete next[pane.run];
+                        return next;
+                      })}
                       onOpenError={message => updateConnectionState(pane.run, 'error', message)}
                       onReconnect={() => reconnect(pane)}
                       onFiles={() => { setJson(undefined); setFile(value => value === pane.run ? undefined : pane.run); }}
