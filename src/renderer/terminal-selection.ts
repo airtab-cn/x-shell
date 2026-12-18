@@ -4,7 +4,7 @@ type WordAt = (coords: [number, number], allowWhitespace: boolean, wrapAbove?: b
   { start: number; length: number } | undefined;
 
 const whitespace = /^\s/u;
-const delimiter = /^[\s\p{P}\p{S}]/u;
+const delimiter = /^(?![_-])[\s\p{P}\p{S}]/u;
 
 export function setTerminalWordBoundaries(term: Terminal) {
   // xterm 6 skips the leading half of a wide delimiter when selecting from its right.

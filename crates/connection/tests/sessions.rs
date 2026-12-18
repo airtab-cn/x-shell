@@ -451,6 +451,7 @@ mod ssh {
             .unwrap()
             .unwrap();
         unavailable.store(false, Ordering::Relaxed);
+        assert!(matches!(event(&mut events).await, Event::ShellResumed));
         assert!(matches!(
             event(&mut events).await,
             Event::State {

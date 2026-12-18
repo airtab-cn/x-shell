@@ -139,6 +139,7 @@ export interface RemoteDirectory { path: string; items: RemoteItem[] }
 
 export type AppEvent =
   | { type: 'output'; id: string; data: Uint8Array }
+  | { type: 'shellResumed'; id: string }
   | { type: 'state'; id: string; state: SessionState; message?: string; generation?: number }
   | { type: 'logError'; id: string; message: string }
   | { type: 'inputUnconfirmed'; id: string }

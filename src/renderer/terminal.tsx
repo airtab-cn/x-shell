@@ -17,6 +17,7 @@ import { terminalColors } from './terminal-colors';
 import { fixMacTerminalInput } from './terminal-input';
 import { setTerminalWordBoundaries } from './terminal-selection';
 import { terminalFontFamily } from './terminal-font';
+import { terminalOutput } from './terminal-output';
 
 // xterm 6 also emits device and focus replies through onData. Its input signal
 // distinguishes actual user actions so these replies stay on their source connection.
@@ -83,6 +84,8 @@ export function TerminalPane(props: Props) {
   const searchInput = useRef<HTMLInputElement>(null);
   const latest = useRef(props);
   latest.current = props;
+  const reconnectLabel = useRef('');
+  reconnectLabel.current = t('SSH 已重连');
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
   const [match, setMatch] = useState('');
@@ -108,6 +111,7 @@ export function TerminalPane(props: Props) {
     colors.update(settings.highlights, inputColor, outputColor);
     colorsRef.current = colors;
     displayRef.current = terminalDisplay(term, colors.attach);
+    const output = terminalOutput(term, size => api.ack(pane.run, size));
     let userInput = false;
     const core = (term as unknown as UserInputSignal)._core?.coreService;
     const userMarker = core?.onUserInput?.(() => { userInput = true; });
@@ -188,15 +192,12 @@ export function TerminalPane(props: Props) {
       focus: () => term.focus(),
       trackInput: (text, paste) => colors.trackInput(text, paste && term.modes.bracketedPasteMode),
       discardInputEcho: () => colors.discardEcho(),
-      resetAfterDisconnect: () => {
-        colors.discardEcho();
-        term.write('\x18\x1b[?1049l\x1b[!p\r\n');
-      },
+      resumeAfterReconnect: () => output.write(reconnectLabel.current),
       paste: text => {
         const value = text.replace(/\r?\n/g, '\r');
         return term.modes.bracketedPasteMode ? '\x1b[200~' + value.replace(/\x1b/g, '') + '\x1b[201~' : value;
       },
-      output: data => term.write(data, () => api.ack(pane.run, data.byteLength)),
+      output: output.write,
     };
     surfaces.current.set(pane.run, surface);
     if (element.clientWidth > 0) fit.fit();
@@ -218,6 +219,7 @@ export function TerminalPane(props: Props) {
       searchRef.current = null;
       displayRef.current = null;
       colorsRef.current = null;
+      output.dispose();
       colors.dispose();
       termRef.current = null;
       term.dispose();

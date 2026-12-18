@@ -16,7 +16,7 @@ export interface Surface {
   discardInputEcho(): void;
   paste(text: string): string;
   output(data: Uint8Array): void;
-  resetAfterDisconnect(): void;
+  resumeAfterReconnect(): void;
 }
 
 export function paneName(pane: Pane, t: Translate): string {

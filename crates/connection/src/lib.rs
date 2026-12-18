@@ -152,9 +152,12 @@ pub enum Event {
         message: Option<String>,
     },
     #[serde(rename = "logError")]
-    LogError { message: String },
+    LogError {
+        message: String,
+    },
     #[serde(rename = "inputUnconfirmed")]
     InputUnconfirmed,
+    ShellResumed,
 }
 
 struct TrustRequest {

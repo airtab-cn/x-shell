@@ -5,7 +5,7 @@ import { terminalInputFlow } from './terminal-input-flow';
 
 type NativeBackground = { name: string; revision: string };
 type NativeSnapshot = Omit<Snapshot, 'background'> & { background: NativeBackground | null };
-type StatusEvent = Exclude<AppEvent, { type: 'output' }>;
+type StatusEvent = Exclude<AppEvent, { type: 'output' | 'shellResumed' }>;
 type SessionEvent = StatusEvent extends infer T
   ? T extends { id: string } ? Omit<T, 'id'> : never
   : never;
@@ -89,7 +89,8 @@ export const api: API = {
   open(id, connection, cols, rows, onOutput) {
     const output = new Channel<ArrayBuffer | number[]>(data => {
       const bytes = new Uint8Array(data);
-      if (onOutput) onOutput(bytes);
+      if (connection.kind === 'ssh' && !bytes.byteLength) emit({ id, type: 'shellResumed' });
+      else if (onOutput) onOutput(bytes);
       else emit({ id, type: 'output', data: bytes });
     });
     const events = new Channel<SessionEvent>(data => {
