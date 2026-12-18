@@ -528,7 +528,14 @@ async fn shell_open(
             )
         }
     };
-    let events: Events = Arc::new(move |event| events.send(event).is_ok());
+    let terminal_output = output.clone();
+    let events: Events = Arc::new(move |event| match event {
+        // Keep the boundary between old and new shell bytes, outside the session log.
+        Event::ShellResumed => terminal_output
+            .send(Response::new(Vec::<u8>::new()))
+            .is_ok(),
+        event => events.send(event).is_ok(),
+    });
     let recorder = if let Some(name) = log_name {
         let directory = state
             .store()

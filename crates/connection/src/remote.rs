@@ -213,7 +213,7 @@ pub async fn run(
             let initial = *size.borrow_and_update();
             let channel = tokio::time::timeout(
                 Duration::from_secs(15),
-                open_shell(&entry, &handle, initial),
+                open_shell(&entry, &handle, initial, attempt > 0),
             )
             .await
             .map_err(|_| ConnectFailure::timeout())??;
@@ -272,6 +272,7 @@ async fn open_shell(
     entry: &Entry,
     handle: &Connection,
     initial: Size,
+    mut resumed: bool,
 ) -> std::result::Result<russh::Channel<client::Msg>, ConnectFailure> {
     let mut channel = handle.channel_open_session().await?;
     channel
@@ -294,12 +295,20 @@ async fn open_shell(
                 return Err(ConnectFailure::fatal("服务器拒绝请求远程 Shell"));
             }
             None => return Err(russh::Error::Disconnect.into()),
-            Some(ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. }) => entry
-                .send_output(&data)
-                .await
-                .map_err(ConnectFailure::fatal)?,
+            Some(ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. }) => {
+                if std::mem::take(&mut resumed) {
+                    (entry.event)(Event::ShellResumed);
+                }
+                entry
+                    .send_output(&data)
+                    .await
+                    .map_err(ConnectFailure::fatal)?;
+            }
             _ => (),
         }
+    }
+    if resumed {
+        (entry.event)(Event::ShellResumed);
     }
     Ok(channel)
 }

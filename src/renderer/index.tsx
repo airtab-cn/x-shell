@@ -144,6 +144,8 @@ function App() {
         const surface = surfaces.current.get(event.id);
         if (surface) surface.output(event.data);
         else api.ack(event.id, event.data.byteLength);
+      } else if (event.type === 'shellResumed') {
+        surfaces.current.get(event.id)?.resumeAfterReconnect();
       } else if (event.type === 'trust') {
         setTrust(list => [...list, event]);
       } else if (event.type === 'logError') {
@@ -153,7 +155,7 @@ function App() {
       } else if (event.type === 'state') {
         if (tabsRef.current.some(pane => pane.run === event.id && pane.connection.kind === 'vnc')) return;
         updateConnectionState(event.id, event.state, event.message, event.generation);
-        if (event.state === 'reconnecting') surfaces.current.get(event.id)?.resetAfterDisconnect();
+        if (event.state === 'reconnecting') surfaces.current.get(event.id)?.discardInputEcho();
         if (event.state === 'reconnecting' || event.state === 'closed' || event.state === 'error') {
           setTrust(list => list.filter(value => value.id !== event.id || value.previous));
           setFile(value => value === event.id ? undefined : value);
