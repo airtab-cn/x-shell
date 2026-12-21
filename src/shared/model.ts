@@ -107,7 +107,7 @@ export const defaults: Settings = {
 };
 
 export function terminalForeground(dark: boolean): string {
-  return dark ? '#e8e6e7' : '#253b47';
+  return dark ? '#e8e6e7' : '#000000';
 }
 
 export function accentForeground(color: string): string {

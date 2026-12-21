@@ -28,14 +28,14 @@ type UserInputSignal = {
 };
 
 const darkTheme: ITheme = {
-  background: '#00000000', foreground: '#e8e6e7', cursorAccent: '#080809',
+  cursorAccent: '#080809',
   black: '#343435', red: '#ff737b', green: '#83cca8',
   yellow: '#ddc18d', blue: '#87abd2', magenta: '#be9acc', cyan: '#83c8d6', white: '#dedcde',
   brightBlack: '#858388', brightWhite: '#faf9fa',
 };
 
 const lightTheme: ITheme = {
-  background: '#f1f6f800', foreground: '#253b47', cursorAccent: '#f2f7f9',
+  cursorAccent: '#ffffff',
   black: '#23343e', red: '#a2383f', green: '#276449',
   yellow: '#76570f', blue: '#305d9b', magenta: '#70427d', cyan: '#266473', white: '#405665',
   brightBlack: '#506872', brightWhite: '#162c35',
@@ -46,6 +46,7 @@ interface Props {
   visible: boolean;
   focused: boolean;
   dark: boolean;
+  background: string;
   settings: Settings;
   commands: QuickCommand[];
   surfaces: MutableRefObject<Map<string, Surface>>;
@@ -68,13 +69,13 @@ interface Props {
 
 export function TerminalPane(props: Props) {
   const t = useTranslation();
-  const { pane, visible, focused, settings, dark, commands, surfaces } = props;
+  const { pane, visible, focused, settings, dark, background, commands, surfaces } = props;
   const fontFamily = terminalFontFamily(settings.font, api.platform);
   const inputColor = settings.inputColor ?? terminalForeground(dark);
   const outputColor = settings.outputColor ?? terminalForeground(dark);
-  const theme = useMemo(() => ({ ...(dark ? darkTheme : lightTheme), foreground: outputColor,
+  const theme = useMemo(() => ({ ...(dark ? darkTheme : lightTheme), background, foreground: outputColor,
     cursor: settings.accentColor, selectionBackground: `${settings.accentColor}55`,
-  }), [dark, outputColor, settings.accentColor]);
+  }), [dark, background, outputColor, settings.accentColor]);
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal>(null);
   const displayRef = useRef<ReturnType<typeof terminalDisplay>>(null);
@@ -99,7 +100,7 @@ export function TerminalPane(props: Props) {
     const term = new Terminal({
       allowTransparency: true, allowProposedApi: true, scrollback: settings.scrollback, cursorBlink: false,
       fontFamily, fontSize: settings.fontSize, cursorStyle: settings.cursor,
-      theme,
+      theme, minimumContrastRatio: 4.5,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -108,7 +109,7 @@ export function TerminalPane(props: Props) {
     const stopInputFix = api.platform === 'darwin' ? fixMacTerminalInput(term) : undefined;
     termRef.current = term;
     const colors = terminalColors(term);
-    colors.update(settings.highlights, inputColor, outputColor);
+    colors.update(settings.highlights, inputColor);
     colorsRef.current = colors;
     displayRef.current = terminalDisplay(term, colors.attach);
     const output = terminalOutput(term, size => api.ack(pane.run, size));
@@ -254,9 +255,9 @@ export function TerminalPane(props: Props) {
   useEffect(() => {
     const term = termRef.current;
     if (!term) return;
-    colorsRef.current?.update(settings.highlights, inputColor, outputColor);
+    colorsRef.current?.update(settings.highlights, inputColor);
     if (visible) term.refresh(0, term.rows - 1);
-  }, [settings.highlights, inputColor, outputColor, visible, pane.run]);
+  }, [settings.highlights, inputColor, visible, pane.run]);
 
   useEffect(() => {
     if (visible && focused) termRef.current?.focus();
@@ -302,9 +303,9 @@ export function TerminalPane(props: Props) {
       <div className="pane-identity"><strong>{paneName(pane, t)}</strong>
         {pane.connection.kind === 'ssh' && <small>{pane.connection.profile.user}@{pane.connection.profile.host}</small>}
       </div>
-      <span className={`status ${pane.state}`}><i />{
-        { connecting: t("连接中"), ready: t("已连接"), reconnecting: t("正在重连"), closed: t("已断开"), error: t("连接失败") }[pane.state]
-      }</span>
+      {pane.state !== 'ready' && <span className={`status ${pane.state}`}><i />{
+        { connecting: t("连接中"), reconnecting: t("正在重连"), closed: t("已断开"), error: t("连接失败") }[pane.state]
+      }</span>}
       <div className="pane-tools">
         {pane.connection.kind === 'ssh' && pane.connection.temporary &&
           <button className="icon-button" title={t("保存此会话")} aria-label={t("保存此会话")} onClick={props.onSaveTemporary}><Save /></button>}

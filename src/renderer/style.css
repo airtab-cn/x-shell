@@ -22,7 +22,6 @@ svg { flex: 0 0 auto; vertical-align: middle; }
   --hover: #222224;
   --select: color-mix(in srgb, var(--accent) 13%, var(--panel));
   --backdrop: #000a;
-  --green: #78c6a3;
   --online-dot: #72F54A;
   --amber: #e8b771;
   --danger: #ff8990;
@@ -51,7 +50,6 @@ svg { flex: 0 0 auto; vertical-align: middle; }
   --faint: #637c8b;
   --hover: #d9e7ed;
   --backdrop: #050a1182;
-  --green: #317751;
   --amber: #8b5b1c;
   --danger: #a6393f;
   color-scheme: light;
@@ -113,7 +111,14 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .session-protocol-icon { opacity: .82; }
 .session-row i { margin-inline-start: auto; }
 .session-row i, .tab i, .status i, .rail-session i { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--faint); }
-.session-row i.online, .tab i.online, .status.ready i, .rail-session i { background: var(--online-dot); }
+.session-row i.online, .tab i.online, .rail-session i { background: var(--online-dot); animation: online-breathe 2.8s ease-in-out infinite; }
+@keyframes online-breathe {
+  0%, 100% { opacity: .64; transform: scale(.87); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-row i.online, .tab i.online, .rail-session i { animation: none; }
+}
 .group-row:hover, .session-row:hover, .sidebar-foot button:hover { background: var(--hover); }
 .session-row.selected { color: var(--text); background: var(--select); border-color: var(--accent); }
 .sidebar-foot { display: grid; border-top: 1px solid var(--edge-subtle); padding-top: 7px; gap: 3px; margin-top: auto; }
@@ -230,7 +235,6 @@ html[dir=rtl] .workarea.with-json > :is(.workspaces, .json-inspector) { directio
 .pane-identity strong { font-size: 14px; font-weight: 620; }
 .pane-identity small { color: var(--muted); font: 10px/1.35 Menlo, Consolas, monospace; }
 .status { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; font-size: 11px; }
-.status.ready { color: var(--green); }
 .status.error, .status.closed { color: var(--amber); }
 .status.closed i, .status.error i { background: var(--amber); }
 .status i { width: 6px; height: 6px; flex-basis: 6px; }
@@ -254,9 +258,6 @@ html[dir=rtl] .workarea.with-json > :is(.workspaces, .json-inspector) { directio
 .quick-filter { flex: 0 1 82px; min-width: 45px; width: 82px; padding: 4px 6px !important; }
 .dimensions { flex: 0 0 auto; margin-left: auto; color: var(--faint); font: 10px Menlo, Consolas, monospace; }
 .work-status { display: flex; gap: 9px; align-items: center; min-width: 0; padding-left: 13px; color: var(--muted); font-size: 11px; }
-.work-status svg { color: var(--faint); }
-.work-status svg.online { color: var(--online-dot); }
-.work-status i { width: 1px; height: 11px; background: var(--edge); }
 .storage-warning { margin-left: auto; padding-right: 11px; color: var(--amber); }
 .empty-terminal { display: grid; place-items: center; isolation: isolate; }
 .empty-content { position: relative; text-align: center; padding: 18px; }
