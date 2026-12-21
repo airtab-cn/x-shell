@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  AlertTriangle, ArrowDownToLine, ChevronDown, ChevronRight, Circle, Folder, FolderPlus, Github, PanelLeftClose, PanelLeftOpen, PanelsTopLeft,
+  AlertTriangle, ArrowDownToLine, ChevronDown, ChevronRight, Folder, FolderPlus, Github, PanelLeftClose, PanelLeftOpen, PanelsTopLeft,
   Plus, Search, Settings as Gear, SplitSquareHorizontal, Terminal as TerminalIcon, Trash2, X, Zap,
 } from 'lucide-react';
 import { api, errorText } from './api';
@@ -101,6 +101,8 @@ function App() {
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark);
   const shade = Math.round(settings.backgroundShade * 255 / 100);
   const terminalDark = background ? dark : shade < 117;
+  // xterm needs a backdrop color for contrast even when its viewport shows the wallpaper.
+  const terminalBackground = background ? (dark ? '#080809' : '#ffffff') : `rgb(${shade}, ${shade}, ${shade})`;
   const windowOpacity = background ? 100 - settings.windowTransparency : 100;
 
   function toast(message: string) {
@@ -589,7 +591,7 @@ function App() {
                           select();
                           const box = event.currentTarget.getBoundingClientRect();
                           setMenu({ kind: 'profile', x: box.right, y: box.top, value: profile });
-                        }}><ProtocolIcon className="session-protocol-icon" size={14} aria-hidden="true" /><span>{profile.name}</span><i className={connected ? 'online' : ''} />
+                      }}><ProtocolIcon className="session-protocol-icon" size={14} aria-hidden="true" /><span>{profile.name}</span><i className={connected ? 'online' : ''} title={connected ? t('已连接') : undefined} />
                       </button>
                       <button className="icon-button tree-delete" aria-label={t('删除「{0}」', profile.name)} title={t('删除会话')}
                         onClick={() => setDialog({ kind: 'removeProfile', profile })}><Trash2 /></button>
@@ -627,7 +629,7 @@ function App() {
                 const bounds = event.currentTarget.getBoundingClientRect();
                 setMenu({ kind: 'tab', id: tab.id, x: bounds.left, y: bounds.bottom });
               }}>
-                <i className={tab.state === 'ready' ? 'online' : ''} />
+                <i className={tab.state === 'ready' ? 'online' : ''} title={tab.state === 'ready' ? t('已连接') : undefined} />
                 <span>{paneName(tab, t)}</span>
               </button>
               <button className="icon-button" aria-label={t("关闭标签 {0}", paneName(tab, t))}
@@ -669,7 +671,7 @@ function App() {
                     {Remote ? <Remote pane={pane} onClose={onClose}
                       onState={(state, message) => updateConnectionState(pane.run, state, message)}
                       onReconnect={() => reconnect(pane)} /> :
-                    <TerminalPane {...{ pane, settings, surfaces, visible, focused, onClose }} dark={terminalDark}
+                    <TerminalPane {...{ pane, settings, surfaces, visible, focused, onClose }} dark={terminalDark} background={terminalBackground}
                       commands={commands.filter(command => command.scope === paneScope(pane))}
                       onInput={(data, user) => sendInput(pane, data, user)}
                       onPaste={text => sendInput(pane, text, true, true)}
@@ -716,11 +718,8 @@ function App() {
               }} />
           </Suspense>}
         </div>
-        {(focused || !persistent) && <footer className="work-status">
-          {focused && <><Circle fill="currentColor" size={7} className={focused.state === 'ready' ? 'online' : undefined} />
-            <span>{focused.connection.kind === 'local' ? t("本地") : focused.connection.kind.toUpperCase()}</span>
-            {isTerminal(focused) && <><i /><span>UTF-8</span></>}<i /><span>{paneName(focused, t)}</span></>}
-          {!persistent && <span className="storage-warning" role="status">{t("临时工作区 · 退出后清除本次变更")}</span>}
+        {!persistent && <footer className="work-status">
+          <span className="storage-warning" role="status">{t("临时工作区 · 退出后清除本次变更")}</span>
         </footer>}
       </main>
     </div>

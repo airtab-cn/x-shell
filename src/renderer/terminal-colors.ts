@@ -106,12 +106,12 @@ export function terminalColors(term: Terminal) {
       clearTimeout(echoTimer);
       echoTimer = setTimeout(discardEcho, ECHO_TIMEOUT);
     },
-    update(rules: HighlightRule[], inputColor: string, outputColor: string) {
+    update(rules: HighlightRule[], inputColor: string) {
       const entries = [...rules].sort((left, right) => right.keyword.length - left.keyword.length);
       keywords = entries.length ? new RegExp(entries.map(rule => `(${rule.keyword.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, '\\$&')})`).join('|'), 'giu') : undefined;
       overlap = Math.max(0, (entries[0]?.keyword.length ?? 0) - 1);
       colors = entries.map(rule => decoration(rule.color));
-      input = inputColor === outputColor && !keywords ? undefined : decoration(inputColor);
+      input = decoration(inputColor);
     },
     attach(value: unknown) {
       const renderer = value as DomRenderer;

@@ -18,10 +18,10 @@ Screenshots from x-shell on macOS with sample sessions. Select either image belo
 
 | Platform | Installer | Installation |
 | --- | --- | --- |
-| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.3/x-shell_1.1.3_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
-| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.3/x-shell_1.1.3_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
+| macOS, Apple Silicon and Intel | [Universal DMG](https://github.com/airtab-cn/x-shell/releases/download/v1.1.4/x-shell_1.1.4_universal.dmg) | Open the DMG, move x-shell to Applications, and launch the installed app. |
+| Windows x64 | [NSIS installer](https://github.com/airtab-cn/x-shell/releases/download/v1.1.4/x-shell_1.1.4_x64-setup.exe) | Run the installer, follow the prompts, and launch x-shell from the Start menu. The interface uses Microsoft Edge WebView2. |
 
-Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.3/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
+Use the [release checksums](https://github.com/airtab-cn/x-shell/releases/download/v1.1.4/SHA256SUMS) to verify the installer. The macOS app uses an ad hoc signature and has no Apple notarization. The Windows installer has no Authenticode signature. Gatekeeper and SmartScreen may display a prompt. In-app updates use a separate signature that x-shell verifies before installation.
 
 ## Workspace
 
@@ -50,6 +50,8 @@ Double-click a word in the terminal to select it. Underscores and hyphens stay i
 Under **Settings → Terminal → Mouse**, you can enable copying the selection with a left-button double-click or pasting from the clipboard with a right-click. Both are off by default.
 
 ## Terminal input and fonts
+
+The light theme uses black text by default. Input and output color preferences are independent. The terminal adjusts low-contrast text for readability without changing the saved color preferences. Green online dots breathe in the session list and tab bar, and stay still when the system requests reduced motion.
 
 Local and SSH terminals send input in order through independent queues. x-shell waits for the local PTY write or the SSH send layer to accept each chunk before sending the next one. A stalled write pauses the affected session. In split view, input notices identify the affected pane. If delivery is unconfirmed, check the terminal before entering the command again. Reconnecting discards pending input from the old SSH connection. The same tab keeps its output history and appends a reconnect marker followed by the new shell prompt.
 
@@ -124,7 +126,7 @@ Values sum the app, its shell processes, and the WebKit WebContent, GPU, and Net
 
 ## In-app updates
 
-Version 1.1.3 fixes SSH reconnect output overlapping earlier lines and keeps underscores and hyphens in double-click selections. [v1.1.3 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.3)
+Version 1.1.4 improves terminal text contrast when switching themes and moves the green online indicators to the session list and tab bar. [v1.1.4 release notes](https://github.com/airtab-cn/x-shell/releases/tag/v1.1.4)
 
 x-shell checks GitHub Releases after opening the workspace. When an update is available, the download indicator appears by the version number. In **Settings → Software update**, use **Check for updates** again at any time before installation to refresh the available version. **Download and install** upgrades directly to the version shown, displays progress, and verifies the publisher’s signature. Open sessions prompt for confirmation because the app restarts to complete the update.
 
